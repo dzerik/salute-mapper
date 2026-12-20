@@ -29,23 +29,21 @@ import json
 from homeassistant.components.climate import HVACMode
 from custom_components.sberhome.aiosber.dto import DeviceDto
 from custom_components.sberhome.aiosber.dto.settings import SettingScreenDto
-from custom_components.sberhome.sbermap.transform.staros_settings import map_settings_screen_to_entities
-from custom_components.sberhome.sbermap.transform import map_device_to_entities
-from custom_components.sberhome.sbermap.spec.ha_mapping import resolve_category
-from custom_components.sberhome.sbermap.transform import covers,media_players,humidifiers,vacuums
-from custom_components.sberhome.sbermap.transform.climate_helpers import (
-    build_climate_set_hvac_mode_command, climate_config_for
+from custom_components.sberhome.aiosber.service.stereo import index_pairs
+from custom_components.sberhome.adapters.staros import map_settings_screen_to_entities
+from custom_components.sberhome.adapters.entities import map_device_to_entities
+from custom_components.sberhome.adapters.commands import commands,build_light_command
+from custom_components.sberhome.adapters.platforms import climate_state_from_dto
+from custom_components.sberhome._mapper_categories import resolve_category
+from custom_components.sberhome._mapper_gateway_climate import climate_config_for
+from custom_components.sberhome._mapper_gateway_light import (
+    LightConfig,light_config_from_device,light_state_from_device
 )
-from custom_components.sberhome.sbermap.transform.feature_specs import FEATURE_SPECS
-from custom_components.sberhome.sbermap.transform.lights import LightConfig,build_light_command
+from custom_components.sberhome._mapper_gateway_openings import cover_state_from_device
 
 """
     + TRACE
     + """
-from custom_components.sberhome.aiosber.service.stereo import index_pairs
-from custom_components.sberhome.sbermap.transform.lights import light_config_from_dto,light_state_from_dto
-from custom_components.sberhome.sbermap.transform.climate_helpers import climate_state_from_dto
-
 devices={"P":DeviceDto.from_dict({"id":"P","image_set_type":"dt_stereopair_x"})}
 for side in ("left","right"):
     devices[side]=DeviceDto.from_dict({
@@ -59,8 +57,8 @@ dto=DeviceDto.from_dict({
     "id":"read","desired_state":[{"key":"on_off","type":"BOOL","bool_value":True}],
     "reported_state":[{"key":"open_percentage","type":"INTEGER","integer_value":"42"}]
 })
-assert covers.cover_state_from_dto(dto).current_position==42
-assert light_state_from_dto(dto,light_config_from_dto(dto))["is_on"]
+assert cover_state_from_device(dto)[1]==42
+assert light_state_from_device(dto,light_config_from_device(dto))["is_on"]
 assert climate_state_from_dto(dto,climate_config_for("hvac_ac")).is_on
 resolve_category("cat_ledstrip_m")
 screen=SettingScreenDto.from_dict({"settings":[{"id":"night","type":"TOGGLE","enabled":True}]})
@@ -72,29 +70,30 @@ entities=map_device_to_entities(DeviceDto.from_dict({
         {"key":"cur_current","type":"INTEGER","integer_value":1250},
     ]
 }))
-assert any(entity.state==1.25 for entity in entities),entities
+current=next(entity for entity in entities if entity.state_attribute_key=="cur_current")
+assert current.state==1.25 and current.unit_of_measurement=="A",current
 cfg=LightConfig(brightness_range=(100,900), has_brightness=True,has_colour=True)
 def light(i,hs=None):
     return {f.key:f.to_dict() for f in build_light_command(
         cfg,"test",is_on=True,brightness=i,hs_color=hs)}
 print(json.dumps({
-    "volume_levels":[media_players.build_tv_volume_command(
+    "volume_levels":[commands.tv_volume(
         device_id="tv",volume_level=i/100)[0].integer_value for i in range(101)],
     "brightness":[light(i)["light_brightness"] for i in range(1,256)],
     "colour":light(128,(120,50))["light_colour"],
-    "mode":build_climate_set_hvac_mode_command(
+    "mode":commands.climate_set_hvac_mode(
         device_id="test",hvac_mode=HVACMode.COOL,config=climate_config_for("hvac_ac"))[-1].to_dict(),
     "commands":[
         builder(device_id="test",**params)[0].to_dict() for builder, params in [
-            (covers.build_cover_position_command,{"position":65}),
-            (covers.build_cover_stop_command,{}),
-            (media_players.build_tv_volume_step_command,{"direction":"-"}),
-            (media_players.build_tv_volume_command,{"volume_level":0.458}),
-            (humidifiers.build_humidifier_set_humidity_command,{"humidity":50}),
-            (vacuums.build_vacuum_command,{"command":"return_to_base"}),
+            (commands.cover_position,{"position":65}),
+            (commands.cover_stop,{}),
+            (commands.tv_volume_step,{"direction":"-"}),
+            (commands.tv_volume,{"volume_level":0.458}),
+            (commands.humidifier_set_humidity,{"humidity":50}),
+            (commands.vacuum,{"command":"return_to_base"}),
         ]
     ],
-    "current":FEATURE_SPECS["current"].codec.to_ha(1250),
+    "current":current.state,
     "executed":sorted(executed),
 }))
 """
