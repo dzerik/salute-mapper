@@ -18,6 +18,8 @@ TARGETS = {
             "gateway_values",
             "gateway_climate",
             "media",
+            "capabilities",
+            "gateway_openings",
             "gateway_commands",
             "gateway_registry",
             "gateway_state",
@@ -33,6 +35,8 @@ TARGETS = {
             "c2c_light",
             "media",
             "c2c_controls",
+            "capabilities",
+            "openings",
             "enum_matcher",
             "c2c_measurements",
             "ranges",
@@ -53,6 +57,9 @@ def render(module: str) -> str:
         "gateway_values",
         "gateway_climate",
         "gateway_registry",
+        "gateway_openings",
+        "capabilities",
+        "c2c_controls",
         "discovery",
     ):
         body = body.replace(f"from .{dependency} import", f"from ._mapper_{dependency} import")

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .gateway_climate import ClimateConfig, mode_command
+from .gateway_openings import gateway_opening_profile
 from .media import TV_SOURCES as TV_SOURCES
 from .media import volume_percent
 
@@ -102,11 +103,18 @@ class GatewayCommands[T]:
     def humidifier_set_humidity(self, *, device_id: str, humidity: int) -> list[T]:
         return [self.integer("hvac_humidity_set", int(humidity))]
 
+    def cover_command(self, *, category: str, key: str, value: str | int) -> list[T]:
+        """Resolve a supported operation before encoding the Gateway attribute."""
+        operation = gateway_opening_profile(category).action(key, value)
+        if operation is None:
+            raise ValueError(f"{category}: unsupported {key} value {value!r}")
+        return [self._field(*operation)]
+
     def cover_position(self, *, device_id: str, position: int) -> list[T]:
-        return [self._field("open_percentage", int(position))]
+        return self.cover_command(category="curtain", key="open_percentage", value=position)
 
     def cover_stop(self, *, device_id: str) -> list[T]:
-        return [self._field("open_set", "stop")]
+        return self.cover_command(category="curtain", key="open_set", value="stop")
 
     def tv_volume(self, *, device_id: str, volume_level: float) -> list[T]:
         return [self.integer("volume_int", volume_percent(volume_level))]

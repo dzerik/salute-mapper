@@ -53,6 +53,7 @@ class Device:
     target: tuple[int, int, int] = (5, 50, 1)
     choices: tuple[tuple[str, tuple[str, ...]], ...] = ()
     limits: tuple[tuple[str, tuple[float, ...]], ...] = ()
+    read_only: frozenset[str] = frozenset()
 
     @classmethod
     def for_category(
@@ -178,13 +179,13 @@ class Device:
                 any(type(i) is not int for i in grid)
                 or grid[2] <= 0
                 or (grid[1] - grid[0]) % grid[2]
-                or grid[2] % (item.step or 1)
+                or (item.narrowing != "range_and_step" and grid[2] % (item.step or 1))
             ):
                 raise MappingError(f"{key}: invalid integer grid")
 
     @property
     def capabilities(self) -> frozenset[str]:
-        return frozenset(k for k in self.features if FEATURES[k].writable)
+        return frozenset(k for k in self.features if FEATURES[k].writable) - self.read_only
 
     @property
     def events(self) -> frozenset[str]:
@@ -250,7 +251,7 @@ class Device:
         if key not in self.features or key not in CATEGORIES[self.category].features:
             raise MappingError(f"{self.category}: unsupported feature {key}")
         spec = FEATURES[key]
-        if command and not spec.writable:
+        if command and (not spec.writable or key in self.read_only):
             raise MappingError(f"{key}: read-only")
         if key == "hvac_work_mode":
             if value not in self.modes:

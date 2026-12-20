@@ -91,10 +91,26 @@ from custom_components.sber_mqtt_bridge.devices.fan_speed_mixin import _percenta
 from custom_components.sber_mqtt_bridge.devices.sensor_temp import _to_mmhg
 from custom_components.sber_mqtt_bridge.devices.scenario_button import map_event_type
 from custom_components.sber_mqtt_bridge.devices.tv import _volume_converter
+from custom_components.sber_mqtt_bridge.devices.valve import ValveEntity
+from custom_components.sber_mqtt_bridge.devices.curtain import CurtainEntity
 from custom_components.sber_mqtt_bridge.devices.vacuum_cleaner import _SBER_CMD_TO_HA_SERVICE
 """
     + TRACE
     + """
+def positions(cls, domain):
+    entity = cls({"entity_id":domain+".test", "name":"Test"})
+    seen=[]
+    for i in range(101):
+        entity.fill_by_ha_state({"state":"open" if i else "closed",
+            "attributes":{"supported_features":15,"current_position":i}})
+        assert "open_percentage" in entity.get_final_features_list()
+        states=entity.to_sber_current_state()[entity.entity_id]["states"]
+        actual=next(x["value"]["integer_value"] for x in states if x["key"]=="open_percentage")
+        packet={"states":[{"key":"open_percentage","value":{"type":"INTEGER","integer_value":i}}]}
+        call=entity.process_cmd(packet)[0]["url"]
+        seen.append([int(actual),call["service"],call["service_data"]["position"]])
+    return seen
+
 lamp=LightEntity(lamp_data)
 ac=ClimateEntity(ac_data)
 def state(entity,data):
@@ -107,6 +123,8 @@ print(json.dumps({
     "mode":state(ac,climate(state="cool"))["hvac_work_mode"],
     "temperature":[state(ac,climate(current_temperature=t))["temperature"]
                    for t in (24.5, 24.59, -3.27)],
+    "valve":positions(ValveEntity,"valve"),
+    "cover":positions(CurtainEntity,"cover"),
     "speeds":[_percentage_to_sber_speed(i) for i in range(1,101)],
     "pressure":_to_mmhg(1013.25,{"unit_of_measurement":"hPa"}),
     "presses":{x:map_event_type(x) for x in ("hold_release","double_press","long","single","triple_click")},
@@ -183,6 +201,8 @@ def main() -> None:
                 "gateway_state.primary_state",
                 "gateway_state.select_features",
                 "gateway_registry.applies",
+                "gateway_openings.gateway_opening_profile",
+                "capabilities.DeviceProfile.action",
                 "staros.map_settings_screen_to_entities",
                 "gateway_commands.GatewayCommands.cover_position",
                 "gateway_commands.GatewayCommands.cover_stop",
@@ -202,6 +222,10 @@ def main() -> None:
                 "c2c_light.LinearConverter.ha_to_sber",
                 "modes.work_state",
                 "c2c_controls.map_event_type",
+                "openings.opening_profile",
+                "capabilities.DeviceProfile.describe",
+                "capabilities.DeviceProfile.action",
+                "capabilities.DeviceProfile.read",
                 "c2c_measurements.to_mmhg",
                 "c2c_controls.volume_from_attributes",
                 "media.volume_percent",
@@ -271,6 +295,12 @@ def main() -> None:
         check(key, vac.to_services([Feature("vacuum_cleaner_command", key)])[0].service, service)
     tv = HomeAssistantMapper(Device.for_category("tv"))
     vol = tv.from_service("volume_set", {"volume_level": 0.458})[0]
+    for domain in ("valve", "cover"):
+        check(
+            f"{domain} positions",
+            bridge[domain],
+            [[i, f"set_{domain}_position", i] for i in range(101)],
+        )
     check("TV Gateway 0–100%", gw["volume_levels"], list(range(101)))
     check("TV C2C 0–100%", bridge["volume_levels"], list(range(101)))
     check("TV volume", vol.value, bridge["volume"])
@@ -289,7 +319,7 @@ def main() -> None:
             packet,
         )
     print(
-        "OK: 510 brightness levels, HSV, cooling, temperature, current, 100 fan speeds, pressure, buttons, covers, TV, humidifier and vacuum"
+        "OK: 510 brightness levels, HSV, cooling, temperature, current, 100 fan speeds, pressure, buttons, 202 valve/cover positions, TV, humidifier and vacuum"
     )
 
 

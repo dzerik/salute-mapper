@@ -158,8 +158,10 @@ def describe(device: Device, key: str) -> Entity:
     elif spec.usage == "command_only":
         domain = "button" if key in ("unlock", "reject_call") else "remote"
     elif spec.type == "BOOL":
-        domain = "switch" if spec.writable else "binary_sensor"
-    elif not spec.writable or key == "vacuum_cleaner_status" or key == "hvac_work_mode":
+        domain = "switch" if key in device.capabilities else "binary_sensor"
+    elif (
+        key not in device.capabilities or key == "vacuum_cleaner_status" or key == "hvac_work_mode"
+    ):
         domain = "sensor"
     elif spec.type == "ENUM":
         domain = "select"

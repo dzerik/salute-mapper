@@ -9,6 +9,7 @@ from .discovery import identify
 from .enum_matcher import invert_value_map, map_ha_values
 from .gateway_climate import normalize_mode
 from .models import BASIC_MODES, C2C_MODES, Device, FanModes, HVACMode, MappingError, number
+from .openings import POSITION_KEYS, opening_profile
 from .platforms import DOMAINS, FIELDS
 from .ranges import documented_bounds
 from .spec import CATEGORIES, FEATURES
@@ -79,6 +80,7 @@ def select_ha(
         raise MappingError(f"{domain}.{dc}: category missing or incompatible")
     spec = CATEGORIES[category]
     keys = set(features)
+    read_only: frozenset[str] = frozenset()
     # HA's temperature/humidity attributes on climate are setpoints, never readings.
     keys.update(spec.features.intersection(attrs).difference(FIELDS.get(domain, {})))
     keys.update(
@@ -127,7 +129,14 @@ def select_ha(
             keys.add("hvac_air_flow_power")
             choices["hvac_air_flow_power"] = fan.values
     elif domain in ("cover", "valve"):
-        keys.add("open_set")
+        profile = opening_profile(category, None, attrs)
+        keys.difference_update(POSITION_KEYS | {"open_set"})
+        keys.update(profile.describe())
+        choices.update(profile.choices)
+        limits.update(profile.limits)
+        read_only = frozenset(p.key for p in profile.properties if FEATURES[p.key].writable) - {
+            c.key for c in profile.capabilities
+        }
     elif domain == "sensor" and sensor_key:
         keys.add(sensor_key)
     elif domain == "event" and not any(k.endswith("_event") for k in keys):
@@ -158,6 +167,8 @@ def select_ha(
         if "volume_int" in keys:
             limits["volume_int"] = (0, 100, 1)
     device = Device.for_category(category, keys, choices=choices, limits=limits, kelvin=kelvin)
+    if read_only:
+        device = replace(device, read_only=read_only)
     if fan.values and "hvac_air_flow_power" in device.features:
         device = replace(device, fan=fan)
     return device, sources

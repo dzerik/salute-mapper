@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .gateway_openings import CoverConfig as CoverConfig
+from .gateway_openings import cover_config_for as cover_config_for
 from .gateway_values import (
     CURRENT_SCALE,
     BoolCodec,
@@ -79,26 +81,6 @@ class CategoryRule:
 def applies(categories: frozenset[str] | None, category: str) -> bool:
     """Return whether a feature is visible on the given category."""
     return categories is None or category in categories
-
-
-@dataclass(slots=True, frozen=True)
-class CoverConfig:
-    """Per-category cover features."""
-
-    supports_set_position: bool = True
-    supports_stop: bool = True
-
-
-_COVER_CONFIGS: dict[str, CoverConfig] = {
-    "curtain": CoverConfig(),
-    "window_blind": CoverConfig(),
-    "gate": CoverConfig(),
-    "valve": CoverConfig(supports_set_position=False, supports_stop=False),
-}
-
-
-def cover_config_for(category: str) -> CoverConfig:
-    return _COVER_CONFIGS.get(category, CoverConfig())
 
 
 ATTRIBUTES: dict[str, AttributeRule] = {

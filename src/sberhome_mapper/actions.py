@@ -1,30 +1,21 @@
 """Reversible HA command bindings. Targets are logical roles, never entity IDs."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 from typing import Any
 
 from .c2c_controls import (
     CHANNEL_SERVICES,
-    COVER_SERVICES,
     VACUUM_COMMANDS,
-    VALVE_SERVICES,
     VOLUME_SERVICES,
 )
 from .c2c_controls import MEDIA_KEYS as _MEDIA_KEYS
+from .capabilities import ServiceCall as ServiceCall
 from .enum_matcher import normalize_enum_token
 from .media import volume_percent
 from .models import BASIC_MODES, Device, Feature, MappingError, number
+from .openings import opening_controls
 from .platforms import DOMAINS, PERCENTAGES, THERMOSTAT, describe
 from .spec import FEATURES
-
-
-@dataclass(frozen=True, slots=True)
-class ServiceCall:
-    domain: str
-    service: str
-    data: dict[str, object]
-    target: str | None = None
 
 
 def volume(value: object) -> int:
@@ -68,13 +59,17 @@ def primary_call(
                 return ServiceCall(domain, "set_percentage", {"percentage": PERCENTAGES[mode]})
             field = "mode" if domain == "humidifier" else "preset_mode"
             return ServiceCall(domain, "set_" + field, {field: device.fan.action(mode)[2]})
-        case "open_set":
-            services = VALVE_SERVICES if domain == "valve" else COVER_SERVICES
-            return ServiceCall(domain, services[mode], {})
-        case "open_percentage":
-            return ServiceCall(domain, f"set_{domain}_position", {"position": value})
-        case "light_transmission_percentage":
-            return ServiceCall("cover", "set_cover_tilt_position", {"tilt_position": value})
+        case "open_set" | "open_percentage" | "light_transmission_percentage":
+            controls = opening_controls(
+                domain,
+                actions=device.options("open_set") if "open_set" in device.features else (),
+                position="open_percentage" in device.features,
+                tilt="light_transmission_percentage" in device.features,
+            )
+            for control in controls:
+                if key == control.key:
+                    return control.action(value if key == "open_set" else int(number(value, key)))
+            return None
         case "volume_int":
             if number(value, key) <= 100:
                 return ServiceCall(domain, "volume_set", {"volume_level": number(value, key) / 100})

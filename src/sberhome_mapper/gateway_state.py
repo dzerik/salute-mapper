@@ -8,6 +8,8 @@ from typing import Any, Protocol
 
 from .discovery import EPOCH_PREFIXES
 from .gateway_climate import climate_mode
+from .gateway_openings import cover_state as cover_state
+from .gateway_openings import gateway_opening_profile
 from .gateway_registry import ATTRIBUTES, CATEGORIES, FEATURES, applies
 
 
@@ -81,14 +83,6 @@ def merge_readings(
     return values, assumed
 
 
-_COVER = {
-    "open": "open",
-    "opened": "open",
-    "close": "closed",
-    "closed": "closed",
-    "opening": "opening",
-    "closing": "closing",
-}
 _VACUUM = {
     "cleaning": "cleaning",
     "running": "cleaning",
@@ -101,11 +95,6 @@ _VACUUM = {
 }
 
 
-def cover_state(value: object) -> str:
-    """Translate the two spellings returned by Gateway for each cover endpoint."""
-    return _COVER.get(str(value), "closed")
-
-
 @dataclass(frozen=True, slots=True)
 class PrimaryState:
     """State and attributes before assigning entity identifiers and HA enums."""
@@ -116,7 +105,11 @@ class PrimaryState:
 
 
 def primary_state(
-    platform: str, values: Mapping[str, Any], consumed: frozenset[str] = frozenset()
+    platform: str,
+    values: Mapping[str, Any],
+    consumed: frozenset[str] = frozenset(),
+    *,
+    category: str = "",
 ) -> PrimaryState | None:
     """Project values onto the primary entity of a Gateway category."""
     power = values.get("on_off")
@@ -134,10 +127,16 @@ def primary_state(
             attrs["fan_mode"] = speed
         return PrimaryState(climate_mode(values.get("hvac_work_mode"), is_on=bool(power)), attrs)
     if platform == "cover":
-        position = values.get("open_percentage")
+        raw_position = values.get("open_percentage")
+        profile = gateway_opening_profile(
+            category,
+            values.get("open_state"),
+            int(raw_position) if raw_position is not None else None,
+        )
+        readings = profile.read()
+        position = readings.get("open_percentage")
         return PrimaryState(
-            cover_state(values.get("open_state")),
-            {"current_position": int(position)} if position is not None else {},
+            readings["open_state"], {"current_position": position} if position is not None else {}
         )
     if platform == "fan":
         return PrimaryState(state, {"preset_mode": speed})

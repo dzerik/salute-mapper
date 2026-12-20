@@ -8,6 +8,7 @@ from .actions import linked_call, linked_feature, media_feature, primary_call, v
 from .c2c_controls import VACUUM_STATUS, map_event_type
 from .enum_matcher import normalize_enum_token
 from .models import BASIC_MODES, HSV, Device, Feature, HVACMode, MappingError, number
+from .openings import opening_readings
 from .platforms import (
     DOMAINS,
     FIELDS,
@@ -158,7 +159,17 @@ class HomeAssistantMapper:
         elif domain == "climate":
             out.extend(self._climate(state, attributes))
         elif domain in ("cover", "valve"):
-            out.append(Feature("open_state", "close" if state == "closed" else state))
+            readings = opening_readings(
+                state,
+                attributes,
+                valve=domain == "valve",
+                position="open_percentage" in keys,
+                tilt="light_transmission_percentage" in keys,
+            )
+            out.extend(
+                Feature(p.key, p.value) for p in readings if p.key in keys and p.value is not None
+            )
+            return self.device.checked(out, command=False)
         elif domain == "vacuum" and "vacuum_cleaner_status" in keys:
             status = VACUUM_STATUS.get(state, state)
             out.append(Feature("vacuum_cleaner_status", status))

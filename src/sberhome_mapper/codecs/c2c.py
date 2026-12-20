@@ -15,10 +15,13 @@ from .base import Codec, Packet, pack, unpack
 class C2CCodec(Codec):
     def _checked_command(self, features: Iterable[Feature]) -> tuple[Feature, ...]:
         batch = super()._checked_command(features)
+        # Device.validate has already checked any explicit model grid.
+        limits = dict(self.device.limits)
         for feature in batch:
             spec = FEATURES[feature.key]
             if (
-                spec.step
+                feature.key not in limits
+                and spec.step
                 and spec.step > 1
                 and spec.bounds
                 and (number(feature.value, feature.key) - spec.bounds[0]) % spec.step
