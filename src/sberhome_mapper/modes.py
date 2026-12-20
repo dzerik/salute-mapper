@@ -151,11 +151,15 @@ def work_action(mode: str, modes: list[str], presets: list[str]) -> Action | Non
     ha_mode = SBER_TO_HA_WORK_MODE.get(mode)
     if ha_mode:
         actual = match(modes, ha_mode)
-        if not modes or actual:
-            return ("set_hvac_mode", "hvac_mode", actual or ha_mode)
+        if actual is None and ha_mode == "auto":
+            actual = match(modes, "heat_cool")
+        if actual:
+            return ("set_hvac_mode", "hvac_mode", actual)
     preset = SBER_WORK_MODE_TO_PRESET.get(mode)
     if preset and (actual_preset := match(presets, preset)):
         return ("set_preset_mode", "preset_mode", actual_preset)
+    if not modes and ha_mode:
+        return ("set_hvac_mode", "hvac_mode", ha_mode)
     return None
 
 

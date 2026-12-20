@@ -43,7 +43,7 @@ assert calls[0].data == {"preset_mode": "Boost"}
 
 ## Какие устройства поддержаны
 
-Версия 0.7.0 использует снимок из 29 категорий, 96 функций и 227 связей между ними. Кодеки преобразуют все связи из снимка с учётом допустимого направления. Категории Сбера и соответствующие домены HA перечислены ниже.
+Версия 0.8.0 использует снимок из 29 категорий, 96 функций и 227 связей между ними. Кодеки преобразуют все связи из снимка с учётом допустимого направления. Категории Сбера и соответствующие домены HA перечислены ниже.
 
 | Домен HA | Категории |
 |---|---|
@@ -138,6 +138,8 @@ assert socket.to_services([Feature("child_lock", True)])[0].target == "child_loc
 У команды и у показания может быть общий ключ. Если текущее значение неизвестно, оно
 пропускается при чтении.
 
+### Клапаны и приводы
+
 Профиль подключён к клапанам, шторам, жалюзи и обычным воротам. Импульсные ворота
 с реле и отдельным датчиком положения сохраняют собственную логику.
 
@@ -159,6 +161,38 @@ assert valve.action("open_percentage", 37).data == {"position": 37}
 В Gateway команда открытия отправляется как `open_set` со значением 100, закрытия
 со значением 0. Клапан поддерживает только эти две команды. Для штор, ворот и
 жалюзи доступны также позиционирование и остановка.
+
+### Климат
+
+Для кондиционера, обогревателя, радиатора, бойлера и тёплого пола есть два источника
+возможностей. При экспорте через MQTT `ClimateSnapshot` использует данные HA.
+При импорте `ClimateConfig.profile()` учитывает категорию Gateway. Например, охлаждение
+передаётся как `cooling` в C2C и как `cool` в Gateway.
+
+```python
+from sberhome_mapper.c2c_climate import ClimateSnapshot, Setpoint
+from sberhome_mapper.gateway_climate import climate_config_for
+
+ac = ClimateSnapshot(
+    Setpoint("hvac_ac", 16, 30, step=0.5),
+    mode="cool",
+    modes=("off", "cool", "heat_cool"),
+    target=21.5,
+).profile()
+assert ac.read()["hvac_work_mode"] == "cooling"
+assert ac.read()["hvac_temp_set"] == 22
+assert ac.action("hvac_work_mode", "auto").data == {"hvac_mode": "heat_cool"}
+
+radiator = climate_config_for("hvac_radiator").profile({"on_off": True})
+assert radiator.read()["hvac_mode"] == "heat"
+assert radiator.action("hvac_mode", "cool") is None
+assert radiator.action("target_temperature", 30) == (("hvac_temp_set", 30),)
+```
+
+`profile.action()` проверяет команды по опубликованной модели. Для старых прямых
+команд MQTT у `ClimateSnapshot` есть отдельный метод `legacy_action()`. В частности,
+он принимает 21,5 °C для термоголовки с шагом 0,5 °C. В модели Салюта и в отчётах
+температура уставки остаётся целой.
 
 ## Единицы и точность
 

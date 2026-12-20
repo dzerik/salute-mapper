@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
+
+from .capabilities import Capability, DeviceProfile, Property
+
+type ClimatePlan = tuple[tuple[str, bool | int | str], ...]
 
 
 @dataclass(slots=True, frozen=True)
@@ -20,6 +26,48 @@ class ClimateConfig:
     target_temp_key: str = "hvac_temp_set"
     fan_mode_key: str = "hvac_air_flow_power"
     hvac_modes_key: str = "hvac_work_mode"
+
+    def profile(self, values: Mapping[str, Any] | None = None) -> DeviceProfile[ClimatePlan]:
+        """Resolve the same controls for discovery, current state and Gateway writes."""
+        data = values or {}
+        powered = bool(data.get("on_off"))
+        active: tuple[str, ...] = ("heat",)
+        if self.has_hvac_modes:
+            modes = self.hvac_modes or _CONFIGS["hvac_ac"].hvac_modes
+            active = tuple(dict.fromkeys(normalize_mode(mode) for mode in modes))
+        mode = climate_mode(data.get(self.hvac_modes_key), is_on=powered)
+        if powered and mode not in active:
+            mode = active[0]
+
+        def set_mode(value: str) -> ClimatePlan:
+            power, wire = mode_command(value, self)
+            if wire is None:
+                return (("on_off", power),)
+            return (("on_off", power), (self.hvac_modes_key, wire))
+
+        if self.step <= 0 or any(int(v) != v for v in (self.min_temp, self.max_temp, self.step)):
+            raise ValueError("Gateway temperatures require an integer grid with a positive step")
+        controls: list[Capability[ClimatePlan]] = [
+            Capability("on_off", lambda v: (("on_off", v),) if isinstance(v, bool) else None),
+            Capability("hvac_mode", set_mode, options=("off", *active)),
+            Capability(
+                "target_temperature",
+                lambda v: ((self.target_temp_key, v),),
+                limits=(int(self.min_temp), int(self.max_temp), int(self.step)),
+            ),
+        ]
+        readings = [
+            Property("on_off", powered),
+            Property("hvac_mode", mode),
+            Property("target_temperature", data.get(self.target_temp_key)),
+            Property("current_temperature", data.get(self.current_temp_key)),
+        ]
+        if self.has_fan and self.fan_modes:
+            controls.append(
+                Capability("fan_mode", lambda v: ((self.fan_mode_key, v),), options=self.fan_modes)
+            )
+            readings.append(Property("fan_mode", data.get(self.fan_mode_key)))
+        return DeviceProfile(tuple(controls), tuple(readings))
 
 
 _CONFIGS: dict[str, ClimateConfig] = {

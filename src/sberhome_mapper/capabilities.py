@@ -34,7 +34,7 @@ class Capability[Plan]:
     """An available control with its actual parameters and action."""
 
     key: str
-    plan: Callable[[Any], Plan]
+    plan: Callable[[Any], Plan | None]
     options: tuple[str, ...] = ()
     limits: tuple[int, int, int] | None = None
 

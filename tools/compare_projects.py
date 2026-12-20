@@ -211,6 +211,7 @@ def main() -> None:
                 "gateway_commands.GatewayCommands.vacuum",
                 "media.volume_percent",
                 "gateway_climate.mode_command",
+                "gateway_climate.ClimateConfig.profile",
                 "gateway_values.IntegerScaleCodec.to_ha",
             },
         )
@@ -221,6 +222,7 @@ def main() -> None:
                 "c2c_light.ColorConverter.ha_to_sber_hsv",
                 "c2c_light.LinearConverter.ha_to_sber",
                 "modes.work_state",
+                "c2c_climate.ClimateSnapshot.profile",
                 "c2c_controls.map_event_type",
                 "openings.opening_profile",
                 "capabilities.DeviceProfile.describe",

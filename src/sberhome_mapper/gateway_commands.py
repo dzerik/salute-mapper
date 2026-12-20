@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from .gateway_climate import ClimateConfig, mode_command
+from .gateway_climate import ClimateConfig, normalize_mode
 from .gateway_openings import gateway_opening_profile
 from .media import TV_SOURCES as TV_SOURCES
 from .media import volume_percent
@@ -66,24 +66,42 @@ class GatewayCommands[T]:
     def number(self, *, device_id: str, key: str, value: float, scale: float = 1.0) -> list[T]:
         return [self.integer(key, int(value / scale) if scale else int(value))]
 
+    def climate_command(self, *, key: str, value: object, config: ClimateConfig) -> list[T]:
+        """Validate the entire action before emitting any Gateway attributes."""
+        if key == "target_temperature" and isinstance(value, float) and value.is_integer():
+            value = int(value)
+        if key == "hvac_mode" and isinstance(value, str):
+            value = normalize_mode(value)
+        plan = config.profile().action(key, value)
+        if plan is None:
+            raise ValueError(f"Unsupported climate command {key}={value!r}")
+        attrs: list[T] = []
+        for field, wire in plan:
+            if isinstance(wire, bool):
+                attrs.append(self.boolean(field, wire))
+            elif isinstance(wire, int):
+                attrs.append(self.integer(field, wire))
+            else:
+                attrs.append(self.enum(field, wire))
+        return attrs
+
     def climate_set_hvac_mode(
         self, *, device_id: str, hvac_mode: object, config: ClimateConfig
     ) -> list[T]:
-        power, mode = mode_command(hvac_mode, config)
-        attrs = self.power(device_id=device_id, is_on=power)
-        if mode is not None:
-            attrs.append(self.enum(config.hvac_modes_key, mode))
-        return attrs
+        return self.climate_command(key="hvac_mode", value=hvac_mode, config=config)
 
     def climate_set_temperature(
         self, *, device_id: str, temperature: float, config: ClimateConfig
     ) -> list[T]:
-        return [self.integer(config.target_temp_key, int(temperature))]
+        return self.climate_command(key="target_temperature", value=temperature, config=config)
 
     def climate_set_fan_mode(
         self, *, device_id: str, fan_mode: str, config: ClimateConfig
     ) -> list[T]:
-        return [self.enum(config.fan_mode_key, fan_mode)]
+        if not config.fan_modes:
+            # Older callers supplied only the attribute name for this low-level builder.
+            return [self.enum(config.fan_mode_key, fan_mode)]
+        return self.climate_command(key="fan_mode", value=fan_mode, config=config)
 
     def fan_turn_on(self, *, device_id: str, preset_mode: str | None = None) -> list[T]:
         attrs = self.power(device_id=device_id, is_on=True)

@@ -1,6 +1,6 @@
 [project]
 name = "sberhome-mapper"
-version = "0.7.0"
+version = "0.8.0"
 description = "Bidirectional mapping of Sber smart home devices, states and commands for Home Assistant"
 readme = "README.md"
 requires-python = ">=3.13"

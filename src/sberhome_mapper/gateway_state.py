@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .discovery import EPOCH_PREFIXES
-from .gateway_climate import climate_mode
+from .gateway_climate import climate_config_for
 from .gateway_openings import cover_state as cover_state
 from .gateway_openings import gateway_opening_profile
 from .gateway_registry import ATTRIBUTES, CATEGORIES, FEATURES, applies
@@ -118,14 +118,17 @@ def primary_state(
     if platform in ("switch", "light"):
         return PrimaryState(state)
     if platform == "climate":
+        config = climate_config_for(category) or climate_config_for("hvac_ac")
+        assert config is not None
+        readings = config.profile(values).read()
         attrs: dict[str, Any] = {}
-        if (target := values.get("hvac_temp_set")) is not None:
+        if (target := readings.get("target_temperature")) is not None:
             attrs["temperature"] = int(target)
-        if (current := values.get("temperature")) is not None:
+        if (current := readings.get("current_temperature")) is not None:
             attrs["current_temperature"] = ATTRIBUTES["temperature"].codec.to_ha(current)
-        if speed is not None:
-            attrs["fan_mode"] = speed
-        return PrimaryState(climate_mode(values.get("hvac_work_mode"), is_on=bool(power)), attrs)
+        if "fan_mode" in readings:
+            attrs["fan_mode"] = readings["fan_mode"]
+        return PrimaryState(readings["hvac_mode"], attrs)
     if platform == "cover":
         raw_position = values.get("open_percentage")
         profile = gateway_opening_profile(
