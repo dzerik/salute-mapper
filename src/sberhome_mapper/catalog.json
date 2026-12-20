@@ -1,0 +1,1504 @@
+{
+  "categories": {
+    "curtain": {
+      "any_of": [
+        [
+          "open_percentage",
+          "open_set"
+        ]
+      ],
+      "conditional": [
+        "open_percentage",
+        "open_set"
+      ],
+      "features": [
+        "battery_low_power",
+        "battery_percentage",
+        "online",
+        "open_left_percentage",
+        "open_left_set",
+        "open_left_state",
+        "open_percentage",
+        "open_rate",
+        "open_right_percentage",
+        "open_right_set",
+        "open_right_state",
+        "open_set",
+        "open_state",
+        "signal_strength"
+      ],
+      "required": [
+        "online",
+        "open_state"
+      ]
+    },
+    "gate": {
+      "any_of": [
+        [
+          "open_percentage",
+          "open_set"
+        ]
+      ],
+      "conditional": [
+        "open_percentage",
+        "open_set"
+      ],
+      "features": [
+        "online",
+        "open_left_percentage",
+        "open_left_set",
+        "open_left_state",
+        "open_percentage",
+        "open_rate",
+        "open_right_percentage",
+        "open_right_set",
+        "open_right_state",
+        "open_set",
+        "open_state",
+        "signal_strength"
+      ],
+      "required": [
+        "online",
+        "open_state"
+      ]
+    },
+    "hub": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "online"
+      ],
+      "required": [
+        "online"
+      ]
+    },
+    "hvac_ac": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "humidity",
+        "hvac_air_flow_direction",
+        "hvac_air_flow_power",
+        "hvac_humidity_set",
+        "hvac_ionization",
+        "hvac_night_mode",
+        "hvac_temp_set",
+        "hvac_work_mode",
+        "on_off",
+        "online",
+        "temperature"
+      ],
+      "required": [
+        "hvac_temp_set",
+        "on_off",
+        "online"
+      ]
+    },
+    "hvac_air_purifier": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "hvac_air_flow_power",
+        "hvac_aromatization",
+        "hvac_decontaminate",
+        "hvac_ionization",
+        "hvac_night_mode",
+        "hvac_replace_filter",
+        "hvac_replace_ionizator",
+        "on_off",
+        "online"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "hvac_boiler": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "hvac_heating_rate",
+        "hvac_temp_set",
+        "hvac_thermostat_mode",
+        "on_off",
+        "online",
+        "temperature"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "hvac_fan": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "hvac_air_flow_power",
+        "hvac_direction_set",
+        "on_off",
+        "online"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "hvac_heater": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "hvac_air_flow_power",
+        "hvac_temp_set",
+        "hvac_thermostat_mode",
+        "on_off",
+        "online",
+        "temperature"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "hvac_humidifier": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "humidity",
+        "hvac_air_flow_power",
+        "hvac_humidity_set",
+        "hvac_ionization",
+        "hvac_night_mode",
+        "hvac_replace_filter",
+        "hvac_replace_ionizator",
+        "hvac_water_level",
+        "hvac_water_low_level",
+        "hvac_water_percentage",
+        "on_off",
+        "online"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "hvac_radiator": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "hvac_temp_set",
+        "on_off",
+        "online",
+        "temperature"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "hvac_underfloor_heating": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "hvac_heating_rate",
+        "hvac_temp_set",
+        "hvac_thermostat_mode",
+        "on_off",
+        "online",
+        "temperature"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "intercom": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "incoming_call",
+        "online",
+        "reject_call",
+        "unlock"
+      ],
+      "required": [
+        "online"
+      ]
+    },
+    "kettle": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "child_lock",
+        "kitchen_water_level",
+        "kitchen_water_low_level",
+        "kitchen_water_temperature",
+        "kitchen_water_temperature_set",
+        "on_off",
+        "online"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "led_strip": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "light_brightness",
+        "light_colour",
+        "light_colour_temp",
+        "light_mode",
+        "on_off",
+        "online"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "light": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "light_brightness",
+        "light_colour",
+        "light_colour_temp",
+        "light_mode",
+        "on_off",
+        "online"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "relay": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "current",
+        "on_off",
+        "online",
+        "power",
+        "voltage"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "scenario_button": {
+      "any_of": [
+        [
+          "button_10_event",
+          "button_1_event",
+          "button_2_event",
+          "button_3_event",
+          "button_4_event",
+          "button_5_event",
+          "button_6_event",
+          "button_7_event",
+          "button_8_event",
+          "button_9_event",
+          "button_bottom_left_event",
+          "button_bottom_right_event",
+          "button_event",
+          "button_left_event",
+          "button_right_event",
+          "button_top_left_event",
+          "button_top_right_event"
+        ]
+      ],
+      "conditional": [],
+      "features": [
+        "battery_low_power",
+        "battery_percentage",
+        "button_10_event",
+        "button_1_event",
+        "button_2_event",
+        "button_3_event",
+        "button_4_event",
+        "button_5_event",
+        "button_6_event",
+        "button_7_event",
+        "button_8_event",
+        "button_9_event",
+        "button_bottom_left_event",
+        "button_bottom_right_event",
+        "button_event",
+        "button_left_event",
+        "button_right_event",
+        "button_top_left_event",
+        "button_top_right_event",
+        "online",
+        "signal_strength"
+      ],
+      "required": [
+        "online"
+      ]
+    },
+    "sensor_air": {
+      "any_of": [
+        [
+          "co2",
+          "hcho_float",
+          "humidity",
+          "pm10",
+          "pm1_0",
+          "pm2_5",
+          "temperature",
+          "tvoc_float"
+        ]
+      ],
+      "conditional": [
+        "co2",
+        "hcho_float",
+        "humidity",
+        "pm10",
+        "pm1_0",
+        "pm2_5",
+        "temperature",
+        "tvoc_float"
+      ],
+      "features": [
+        "battery_low_power",
+        "battery_percentage",
+        "co2",
+        "hcho_float",
+        "humidity",
+        "online",
+        "pm10",
+        "pm1_0",
+        "pm2_5",
+        "signal_strength",
+        "temp_unit_view",
+        "temperature",
+        "tvoc_float"
+      ],
+      "required": [
+        "online"
+      ]
+    },
+    "sensor_door": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "battery_low_power",
+        "battery_percentage",
+        "doorcontact_state",
+        "online",
+        "sensor_sensitive",
+        "signal_strength",
+        "tamper_alarm"
+      ],
+      "required": [
+        "doorcontact_state",
+        "online"
+      ]
+    },
+    "sensor_gas": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "alarm_mute",
+        "battery_low_power",
+        "battery_percentage",
+        "gas_leak_state",
+        "online",
+        "sensor_sensitive",
+        "signal_strength"
+      ],
+      "required": [
+        "gas_leak_state",
+        "online"
+      ]
+    },
+    "sensor_pir": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "battery_low_power",
+        "battery_percentage",
+        "online",
+        "pir",
+        "sensor_sensitive",
+        "signal_strength"
+      ],
+      "required": [
+        "online",
+        "pir"
+      ]
+    },
+    "sensor_smoke": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "alarm_mute",
+        "battery_low_power",
+        "battery_percentage",
+        "online",
+        "signal_strength",
+        "smoke_state"
+      ],
+      "required": [
+        "online",
+        "smoke_state"
+      ]
+    },
+    "sensor_temp": {
+      "any_of": [
+        [
+          "humidity",
+          "temperature"
+        ]
+      ],
+      "conditional": [
+        "humidity",
+        "temperature"
+      ],
+      "features": [
+        "air_pressure",
+        "battery_low_power",
+        "battery_percentage",
+        "humidity",
+        "online",
+        "sensor_sensitive",
+        "signal_strength",
+        "temp_unit_view",
+        "temperature"
+      ],
+      "required": [
+        "online"
+      ]
+    },
+    "sensor_water_leak": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "battery_low_power",
+        "battery_percentage",
+        "online",
+        "signal_strength",
+        "water_leak_state"
+      ],
+      "required": [
+        "online",
+        "water_leak_state"
+      ]
+    },
+    "socket": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "child_lock",
+        "current",
+        "on_off",
+        "online",
+        "power",
+        "voltage"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "tv": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "channel",
+        "channel_int",
+        "custom_key",
+        "direction",
+        "mute",
+        "number",
+        "on_off",
+        "online",
+        "source",
+        "volume",
+        "volume_int"
+      ],
+      "required": [
+        "on_off",
+        "online"
+      ]
+    },
+    "vacuum_cleaner": {
+      "any_of": [],
+      "conditional": [],
+      "features": [
+        "battery_percentage",
+        "child_lock",
+        "online",
+        "vacuum_cleaner_cleaning_type",
+        "vacuum_cleaner_command",
+        "vacuum_cleaner_program",
+        "vacuum_cleaner_status"
+      ],
+      "required": [
+        "online"
+      ]
+    },
+    "valve": {
+      "any_of": [
+        [
+          "open_percentage",
+          "open_set"
+        ]
+      ],
+      "conditional": [
+        "open_percentage",
+        "open_set"
+      ],
+      "features": [
+        "battery_low_power",
+        "battery_percentage",
+        "online",
+        "open_percentage",
+        "open_set",
+        "open_state",
+        "signal_strength"
+      ],
+      "required": [
+        "online",
+        "open_state"
+      ]
+    },
+    "window_blind": {
+      "any_of": [
+        [
+          "open_percentage",
+          "open_set"
+        ]
+      ],
+      "conditional": [
+        "open_percentage",
+        "open_set"
+      ],
+      "features": [
+        "battery_low_power",
+        "battery_percentage",
+        "light_transmission_percentage",
+        "online",
+        "open_percentage",
+        "open_rate",
+        "open_set",
+        "open_state",
+        "signal_strength"
+      ],
+      "required": [
+        "online",
+        "open_state"
+      ]
+    }
+  },
+  "colour_ranges": {
+    "h": [
+      0,
+      360
+    ],
+    "s": [
+      0,
+      1000
+    ],
+    "v": [
+      100,
+      1000
+    ]
+  },
+  "functions": {
+    "air_pressure": {
+      "bounds": [
+        200.0,
+        800.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "alarm_mute": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "battery_low_power": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "battery_percentage": {
+      "bounds": [
+        0.0,
+        100.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "button_10_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_1_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_2_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_3_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_4_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_5_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_6_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_7_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_8_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_9_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_bottom_left_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_bottom_right_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_left_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_right_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_top_left_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "button_top_right_event": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "click",
+        "double_click",
+        "long_press"
+      ]
+    },
+    "channel": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "command_only",
+      "values": [
+        "+",
+        "-"
+      ]
+    },
+    "channel_int": {
+      "bounds": [
+        0.0,
+        999.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "child_lock": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_write"
+    },
+    "co2": {
+      "bounds": [
+        0.0,
+        10000.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "current": {
+      "bounds": [
+        0.0,
+        30000.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "custom_key": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "command_only",
+      "values": [
+        "confirm",
+        "back",
+        "home",
+        "play",
+        "pause",
+        "previous",
+        "next"
+      ]
+    },
+    "direction": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "command_only",
+      "values": [
+        "up",
+        "down",
+        "left",
+        "right"
+      ]
+    },
+    "doorcontact_state": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "gas_leak_state": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "hcho_float": {
+      "bounds": [
+        0.0,
+        1.999
+      ],
+      "narrowing": null,
+      "step": null,
+      "type": "FLOAT",
+      "usage": "state_read_only"
+    },
+    "humidity": {
+      "bounds": [
+        0.0,
+        100.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "hvac_air_flow_direction": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "auto",
+        "horizontal",
+        "no",
+        "rotation",
+        "swing",
+        "vertical"
+      ]
+    },
+    "hvac_air_flow_power": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "auto",
+        "high",
+        "low",
+        "medium",
+        "quiet",
+        "turbo"
+      ]
+    },
+    "hvac_aromatization": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_write"
+    },
+    "hvac_decontaminate": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_write"
+    },
+    "hvac_direction_set": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "command_only",
+      "values": [
+        "left",
+        "right",
+        "up",
+        "down"
+      ]
+    },
+    "hvac_heating_rate": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "auto",
+        "high",
+        "low",
+        "medium",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+      ]
+    },
+    "hvac_humidity_set": {
+      "bounds": [
+        30.0,
+        90.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "hvac_ionization": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_write"
+    },
+    "hvac_night_mode": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_write"
+    },
+    "hvac_replace_filter": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "hvac_replace_ionizator": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "hvac_temp_set": {
+      "bounds": [
+        5.0,
+        50.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "hvac_thermostat_mode": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "auto",
+        "cooling",
+        "eco",
+        "fast_cooling",
+        "fast_heating",
+        "heating",
+        "turbo"
+      ]
+    },
+    "hvac_water_level": {
+      "bounds": [
+        0.0,
+        50.0
+      ],
+      "narrowing": "range_only",
+      "step": null,
+      "type": "FLOAT",
+      "usage": "state_read_only"
+    },
+    "hvac_water_low_level": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "hvac_water_percentage": {
+      "bounds": [
+        0.0,
+        100.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "hvac_work_mode": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "air_purification",
+        "auto",
+        "comfortable_sleep",
+        "cooling",
+        "dehumidification",
+        "eco",
+        "fast_cooling",
+        "fast_heating",
+        "heating",
+        "self_cleaning",
+        "turbo",
+        "ventilation"
+      ]
+    },
+    "incoming_call": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "kitchen_water_level": {
+      "bounds": [
+        0.0,
+        50.0
+      ],
+      "narrowing": "range_only",
+      "step": null,
+      "type": "FLOAT",
+      "usage": "state_read_only"
+    },
+    "kitchen_water_low_level": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "kitchen_water_temperature": {
+      "bounds": [
+        0.0,
+        100.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "kitchen_water_temperature_set": {
+      "bounds": [
+        0.0,
+        100.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "light_brightness": {
+      "bounds": [
+        50.0,
+        1000.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "light_colour": {
+      "narrowing": null,
+      "type": "COLOUR",
+      "usage": "state_read_write"
+    },
+    "light_colour_temp": {
+      "bounds": [
+        0.0,
+        1000.0
+      ],
+      "narrowing": "range_and_step",
+      "step": null,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "light_mode": {
+      "narrowing": null,
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "white",
+        "colour"
+      ]
+    },
+    "light_transmission_percentage": {
+      "bounds": [
+        0.0,
+        100.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 10.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "mute": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "command_only"
+    },
+    "number": {
+      "bounds": [
+        0.0,
+        9.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "command_only"
+    },
+    "on_off": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_write"
+    },
+    "online": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "open_left_percentage": {
+      "bounds": [
+        0.0,
+        100.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 5.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "open_left_set": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "command_only",
+      "values": [
+        "open",
+        "close",
+        "stop"
+      ]
+    },
+    "open_left_state": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_only",
+      "values": [
+        "open",
+        "close",
+        "opening",
+        "closing"
+      ]
+    },
+    "open_percentage": {
+      "bounds": [
+        0.0,
+        100.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 5.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "open_rate": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "auto",
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "open_right_percentage": {
+      "bounds": [
+        0.0,
+        100.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 5.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "open_right_set": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "command_only",
+      "values": [
+        "open",
+        "close",
+        "stop"
+      ]
+    },
+    "open_right_state": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_only",
+      "values": [
+        "open",
+        "close",
+        "opening",
+        "closing"
+      ]
+    },
+    "open_set": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "command_only",
+      "values": [
+        "open",
+        "close",
+        "stop"
+      ]
+    },
+    "open_state": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_only",
+      "values": [
+        "open",
+        "close",
+        "opening",
+        "closing"
+      ]
+    },
+    "pir": {
+      "narrowing": null,
+      "type": "ENUM",
+      "usage": "event_only",
+      "values": [
+        "pir"
+      ]
+    },
+    "pm10": {
+      "bounds": [
+        0.0,
+        1000.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "pm1_0": {
+      "bounds": [
+        0.0,
+        500.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "pm2_5": {
+      "bounds": [
+        0.0,
+        500.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "power": {
+      "bounds": [
+        0.0,
+        50000.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "reject_call": {
+      "example": "reject",
+      "narrowing": null,
+      "type": "ENUM",
+      "usage": "command_only"
+    },
+    "sensor_sensitive": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_only",
+      "values": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "signal_strength": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_only",
+      "values": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "smoke_state": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "source": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "hdmi1",
+        "hdmi2",
+        "hdmi3",
+        "tv",
+        "av",
+        "content",
+        "screencast",
+        "+",
+        "-"
+      ]
+    },
+    "tamper_alarm": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    },
+    "temp_unit_view": {
+      "narrowing": null,
+      "type": "ENUM",
+      "usage": "state_read_only",
+      "values": [
+        "c",
+        "f"
+      ]
+    },
+    "temperature": {
+      "bounds": [
+        -400.0,
+        2000.0
+      ],
+      "narrowing": "range_and_step",
+      "step": null,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "tvoc_float": {
+      "bounds": [
+        0.0,
+        9.999
+      ],
+      "narrowing": null,
+      "step": null,
+      "type": "FLOAT",
+      "usage": "state_read_only"
+    },
+    "unlock": {
+      "example": "unlock",
+      "narrowing": null,
+      "type": "ENUM",
+      "usage": "command_only"
+    },
+    "vacuum_cleaner_cleaning_type": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "dry",
+        "wet",
+        "mixed"
+      ]
+    },
+    "vacuum_cleaner_command": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "start",
+        "pause",
+        "return_to_dock",
+        "resume"
+      ]
+    },
+    "vacuum_cleaner_program": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "perimeter",
+        "spot",
+        "smart",
+        "random_route"
+      ]
+    },
+    "vacuum_cleaner_status": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "state_read_write",
+      "values": [
+        "cleaning",
+        "docked",
+        "pause",
+        "returning_to_dock"
+      ]
+    },
+    "voltage": {
+      "bounds": [
+        0.0,
+        5000.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_only"
+    },
+    "volume": {
+      "narrowing": "enum_subset",
+      "type": "ENUM",
+      "usage": "command_only",
+      "values": [
+        "+",
+        "-"
+      ]
+    },
+    "volume_int": {
+      "bounds": [
+        0.0,
+        999.0
+      ],
+      "narrowing": "range_and_step",
+      "step": 1.0,
+      "type": "INTEGER",
+      "usage": "state_read_write"
+    },
+    "water_leak_state": {
+      "narrowing": null,
+      "type": "BOOL",
+      "usage": "state_read_only"
+    }
+  },
+  "generated_at": "2026-12-20T14:11:19.615542+00:00",
+  "source": "https://developers.sber.ru/docs/ru/smarthome/c2c"
+}

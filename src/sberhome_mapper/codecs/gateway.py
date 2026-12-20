@@ -1,0 +1,135 @@
+"""Flat Gateway attributes for reported and desired state."""
+
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from ..converters import LightScale, decode_hsv, encode_hsv
+from ..models import HSV, Device, Feature, HVACMode, MappingError, number
+from ..spec import FEATURES
+from .base import Codec, Packet, pack, unpack
+
+
+@dataclass(frozen=True, slots=True)
+class Report:
+    """Valid readings and names of unsupported, duplicate or malformed attributes."""
+
+    features: tuple[Feature, ...]
+    skipped: tuple[str, ...]
+
+
+def _range(raw: Mapping[str, Any]) -> tuple[int, int]:
+    return raw["min"], raw["max"]
+
+
+class GatewayCodec(Codec):
+    def __init__(self, device: Device, *, light_scale: LightScale | None = None):
+        super().__init__(device)
+        self.light_scale = light_scale or LightScale()
+
+    def _encode(self, feature: Feature) -> Packet:
+        key = feature.key
+        value: object = feature.value
+        kind = FEATURES[key].type
+        if key == "light_colour" and isinstance(value, HSV):
+            kind = "COLOR"
+            value = encode_hsv(value, self.light_scale)
+        elif key == "light_brightness":
+            value = self.light_scale.level(int(number(value, key)))
+        elif key == "light_colour_temp":
+            value = self.light_scale.white(int(number(value, key)), self.device.kelvin)
+        elif key == "temperature":
+            kind = "FLOAT"
+            value = number(value, key)
+        elif key == "current":
+            value = round(number(value, key) * 1000)
+        elif kind == "INTEGER":
+            value = int(number(value, key))
+        elif kind == "ENUM":
+            value = str(value)
+        return {"key": key, **pack(kind, value)}
+
+    def decode(self, packet: Mapping[str, Any]) -> Feature:
+        key = packet.get("key") if isinstance(packet, Mapping) else None
+        if isinstance(key, str) and key in ("cur_current", "cur_voltage", "cur_power"):
+            packet = {**packet, "key": key.removeprefix("cur_")}
+        return super().decode(packet)
+
+    def _decode(self, key: str, packet: Mapping[str, Any]) -> Feature:
+        kind, raw = unpack(packet)
+        if key == "temperature" and kind in ("INTEGER", "FLOAT"):
+            return Feature(key, number(raw, key))
+        if key == "light_colour" and kind == "COLOR":
+            return Feature(key, decode_hsv(raw, self.light_scale))
+        if key != "temperature" and kind == FEATURES[key].type:
+            if key == "hvac_work_mode" and isinstance(raw, str):
+                try:
+                    return Feature(key, HVACMode("fan_only" if raw == "fan" else raw))
+                except ValueError as exc:
+                    raise MappingError(f"{key}: unknown Gateway mode") from exc
+            if key in {"light_mode", "hvac_air_flow_power"} and isinstance(raw, str):
+                return Feature(key, raw)
+            if kind == "BOOL" and isinstance(raw, bool):
+                return Feature(key, raw)
+            if kind == "INTEGER" and type(raw) is int:
+                if key == "light_brightness":
+                    return Feature(key, self.light_scale.level(raw, decode=True))
+                if key == "light_colour_temp":
+                    return Feature(
+                        key, self.light_scale.white(raw, self.device.kelvin, decode=True)
+                    )
+                return Feature(key, raw / 1000 if key == "current" else raw)
+        raise MappingError(f"{key}: invalid Gateway type or payload")
+
+    @classmethod
+    def for_light(
+        cls, attributes: Iterable[Mapping[str, Any]], *, kelvin: tuple[int, int] = (2700, 6500)
+    ) -> "GatewayCodec":
+        """Build a lamp profile from Gateway device.attributes (plain dictionaries)."""
+        items = {a["key"]: a for a in attributes if isinstance(a.get("key"), str)}
+        levels = {}
+        try:
+            for name, key in (
+                ("brightness", "light_brightness"),
+                ("colour_temp", "light_colour_temp"),
+            ):
+                if key in items:
+                    levels[name] = _range(items[key]["int_values"]["range"])
+            if "light_colour" in items:
+                hsv = items["light_colour"]["color_values"]
+                for name, channel in (("hue", "h"), ("saturation", "s"), ("value", "v")):
+                    levels[name] = _range(hsv[channel])
+        except (KeyError, TypeError) as exc:
+            raise MappingError("Incomplete light constraints") from exc
+        device = Device.light(
+            brightness="brightness" in levels,
+            colour="value" in levels,
+            colour_temp="colour_temp" in levels,
+            kelvin=kelvin,
+        )
+        return cls(device, light_scale=LightScale(**levels))
+
+    def read_reported(self, packets: Iterable[Mapping[str, Any]]) -> Report:
+        """Read a heterogeneous Gateway report without weakening strict command validation."""
+        readings: dict[str, Feature] = {}
+        skipped = []
+        for packet in packets:
+            key = packet.get("key")
+            raw = packet.get("integer_value")
+            if (
+                packet.get("type") == "INTEGER"
+                and isinstance(raw, str)
+                and re.fullmatch(r"-?[0-9]{1,19}", raw)
+            ):
+                packet = {**packet, "integer_value": int(raw)}
+            try:
+                feature = self.decode(packet)
+            except MappingError:
+                skipped.append(str(key))
+                continue
+            if feature.key in readings:
+                skipped.append(str(key))
+                continue
+            readings[feature.key] = feature
+        return Report(tuple(readings.values()), tuple(skipped))
