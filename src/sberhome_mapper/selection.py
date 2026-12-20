@@ -158,7 +158,9 @@ def select_ha(
     return device, sources
 
 
-def select_gateway(record: Mapping[str, Any]) -> Device:
+def select_gateway(
+    record: Mapping[str, Any], *, gateway_only: dict[str, tuple[str, ...]] | None = None
+) -> Device:
     identity = identify(record)
     category = identity.category
     if not category or category not in CATEGORIES or identity.conflicts:
@@ -178,6 +180,13 @@ def select_gateway(record: Mapping[str, Any]) -> Device:
         enums = item.get("enum_values")
         if isinstance(enums, Mapping) and FEATURES[key].narrowing == "enum_subset":
             values = _strings(enums, "values")
+            if category == "tv" and key == "custom_key" and values:
+                extras = tuple(v for v in values if v not in FEATURES[key].values)
+                if extras and gateway_only is not None:
+                    gateway_only[key] = extras
+                values = tuple(v for v in values if v in FEATURES[key].values)
+                if not values:
+                    keys.remove(key)
             if key == "hvac_work_mode":
                 values = tuple(
                     C2C_MODES[HVACMode("fan_only" if v == "fan" else v)]
@@ -196,7 +205,11 @@ def select_gateway(record: Mapping[str, Any]) -> Device:
         } and item.get("int_values"):
             try:
                 rg = item["int_values"]["range"]
-                limits[key] = (rg["min"], rg["max"], rg.get("step", 1))
+                step = rg.get("step", 1)
+                # Protobuf Gateway encodes an unspecified integer step as zero.
+                if type(step) is int and step == 0:
+                    step = 1
+                limits[key] = (rg["min"], rg["max"], step)
             except (TypeError, KeyError, AttributeError) as exc:
                 raise MappingError(f"{key}: invalid range") from exc
     return Device.for_category(category, keys, choices=choices, limits=limits)

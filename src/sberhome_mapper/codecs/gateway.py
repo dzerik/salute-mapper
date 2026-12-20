@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..converters import LightScale, decode_hsv, encode_hsv
+from ..discovery import EPOCH_PREFIXES
 from ..models import HSV, Device, Feature, HVACMode, MappingError, number
 from ..selection import select_gateway
 from ..spec import FEATURES
@@ -29,6 +30,7 @@ class GatewayCodec(Codec):
     def __init__(self, device: Device, *, light_scale: LightScale | None = None):
         super().__init__(device)
         self.light_scale = light_scale or LightScale()
+        self.gateway_only_values: dict[str, tuple[str, ...]] = {}
 
     def _command(self, feature: Feature) -> Packet:
         key, value = feature.key, feature.value
@@ -151,11 +153,14 @@ class GatewayCodec(Codec):
 
     @classmethod
     def from_device(cls, record: Mapping[str, Any]) -> "GatewayCodec":
-        device = select_gateway(record)
+        extras: dict[str, tuple[str, ...]] = {}
+        device = select_gateway(record, gateway_only=extras)
         if device.category in ("light", "led_strip"):
             scale = cls.for_light(record.get("attributes") or []).light_scale
             return cls(device, light_scale=scale)
-        return cls(device)
+        codec = cls(device)
+        codec.gateway_only_values = extras
+        return codec
 
     @classmethod
     def for_light(
@@ -195,6 +200,15 @@ class GatewayCodec(Codec):
                 skipped.append("<invalid>")
                 continue
             key = packet.get("key")
+            if str(packet.get("last_sync", "")).startswith(EPOCH_PREFIXES):
+                skipped.append(str(key))
+                continue
+            kind = packet.get("type")
+            if isinstance(kind, str):
+                # Full Gateway records contain defaults for all the other protobuf fields.
+                field = kind.lower() + "_value"
+                if field in packet:
+                    packet = {"key": key, "type": kind, field: packet[field]}
             if "type" not in packet:
                 fields = [k for k in packet if isinstance(k, str) and k.endswith("_value")]
                 if len(fields) == 1:
