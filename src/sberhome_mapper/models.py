@@ -2,42 +2,15 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from enum import StrEnum
 from math import isfinite
 
+from .errors import MappingError as MappingError
+from .modes import BASIC_MODES as BASIC_MODES
+from .modes import C2C_MODES as C2C_MODES
+from .modes import WIRE_MODES as WIRE_MODES
+from .modes import FanModes as FanModes
+from .modes import HVACMode as HVACMode
 from .spec import CATEGORIES, FEATURES
-
-
-class MappingError(ValueError):
-    """The input cannot be represented by this device or protocol."""
-
-
-class HVACMode(StrEnum):
-    COOL = "cool"
-    HEAT = "heat"
-    DRY = "dry"
-    FAN_ONLY = "fan_only"
-    AUTO = "auto"
-    AIR_PURIFICATION = "air_purification"
-    COMFORTABLE_SLEEP = "comfortable_sleep"
-    ECO = "eco"
-    FAST_COOLING = "fast_cooling"
-    FAST_HEATING = "fast_heating"
-    SELF_CLEANING = "self_cleaning"
-    TURBO = "turbo"
-
-
-BASIC_MODES = (HVACMode.COOL, HVACMode.HEAT, HVACMode.DRY, HVACMode.FAN_ONLY, HVACMode.AUTO)
-C2C_MODES = {mode: str(mode) for mode in HVACMode}
-C2C_MODES.update(
-    {
-        HVACMode.COOL: "cooling",
-        HVACMode.HEAT: "heating",
-        HVACMode.DRY: "dehumidification",
-        HVACMode.FAN_ONLY: "ventilation",
-    }
-)
-WIRE_MODES = {v: k for k, v in C2C_MODES.items()}
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,68 +37,6 @@ def number(value: object, key: str) -> float:
     except OverflowError:
         pass
     raise MappingError(f"{key}: expected a finite number")
-
-
-_SPEEDS = {
-    "auto": "auto",
-    "low": "low",
-    "min": "low",
-    "medium": "medium",
-    "mid": "medium",
-    "high": "high",
-    "turbo": "turbo",
-    "strong": "turbo",
-    "boost": "turbo",
-    "max": "turbo",
-    "quiet": "quiet",
-    "silent": "quiet",
-    "sleep": "quiet",
-    "1": "quiet",
-    "2": "low",
-    "3": "medium",
-    "4": "high",
-    "5": "turbo",
-}
-_PRESETS = {"boost": "turbo", "sleep": "quiet"}
-
-
-@dataclass(frozen=True, slots=True)
-class FanModes:
-    """Bind the cloud vocabulary to the exact HA mode or preset spelling."""
-
-    modes: tuple[str, ...] = ()
-    presets: tuple[str, ...] = ()
-
-    @property
-    def values(self) -> tuple[str, ...]:
-        return tuple(
-            dict.fromkeys(
-                mapping[item.lower()]
-                for items, mapping in ((self.modes, _SPEEDS), (self.presets, _PRESETS))
-                for item in items
-                if item.lower() in mapping
-            )
-        )
-
-    def read(self, mode: str | None, preset: str | None = None) -> str | None:
-        for active, items, mapping in (
-            (preset, self.presets, _PRESETS),
-            (mode, self.modes, _SPEEDS),
-        ):
-            if active and any(active.lower() == item.lower() for item in items):
-                if speed := mapping.get(active.lower()):
-                    return speed
-        return None
-
-    def action(self, speed: str) -> tuple[str, str, str]:
-        for items, mapping, field in (
-            (self.modes, _SPEEDS, "fan_mode"),
-            (self.presets, _PRESETS, "preset_mode"),
-        ):
-            for item in items:
-                if mapping.get(item.lower()) == speed:
-                    return ("set_" + field, field, item)
-        raise MappingError(f"Unsupported fan speed {speed!r}")
 
 
 @dataclass(frozen=True, slots=True)

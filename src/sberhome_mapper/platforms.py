@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from .models import Device, Feature, MappingError, number
+from .modes import PERCENTAGES as PERCENTAGES
+from .modes import percentage_to_speed
 from .spec import FEATURES
 
 DOMAINS = {
@@ -103,7 +105,6 @@ VACUUM_STATES = {
     "docked": "docked",
 }
 THERMOSTAT = {"heat": "heating", "auto": "auto", "cool": "cooling"}
-PERCENTAGES = {"quiet": 10, "low": 25, "medium": 50, "high": 75, "turbo": 100}
 FIELDS = {
     "climate": {
         "current_temperature": "temperature",
@@ -182,17 +183,7 @@ def speed(percentage: object) -> str:
     n = number(percentage, "percentage")
     if not 0 <= n <= 100:
         raise MappingError("Percentage outside 0..100")
-    return next(
-        name
-        for threshold, name in (
-            (90, "turbo"),
-            (67, "high"),
-            (40, "medium"),
-            (20, "low"),
-            (0, "quiet"),
-        )
-        if n >= threshold
-    )
+    return percentage_to_speed(n)
 
 
 def read_number(key: str, value: object, unit: object = None) -> float:

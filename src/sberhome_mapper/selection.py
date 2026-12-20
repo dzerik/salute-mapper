@@ -6,6 +6,7 @@ from math import ceil, floor
 from typing import Any
 
 from .discovery import identify
+from .gateway_climate import normalize_mode
 from .models import BASIC_MODES, C2C_MODES, Device, FanModes, HVACMode, MappingError, number
 from .platforms import DOMAINS, FIELDS
 from .spec import CATEGORIES, FEATURES
@@ -131,7 +132,11 @@ def select_ha(
     elif domain == "vacuum":
         keys.update(("vacuum_cleaner_command", "vacuum_cleaner_status"))
     elif domain in ("fan", "humidifier"):
-        fan = FanModes(_strings(attrs, "preset_modes" if domain == "fan" else "available_modes"))
+        fan = (
+            FanModes(_strings(attrs, "preset_modes"))
+            if domain == "fan"
+            else FanModes.humidifier(_strings(attrs, "available_modes"))
+        )
         if fan.values:
             keys.add("hvac_air_flow_power")
             choices["hvac_air_flow_power"] = fan.values
@@ -189,9 +194,7 @@ def select_gateway(
                     keys.remove(key)
             if key == "hvac_work_mode":
                 values = tuple(
-                    C2C_MODES[HVACMode("fan_only" if v == "fan" else v)]
-                    if v in HVACMode or v == "fan"
-                    else v
+                    C2C_MODES[HVACMode(normalize_mode(v))] if v in HVACMode or v == "fan" else v
                     for v in values
                 )
             if values:

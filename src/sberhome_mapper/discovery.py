@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from .categories import IMAGE_TYPE_MAP
 from .products import PRODUCTS as _PRODUCTS
 from .products import product_name
 from .spec import CATEGORIES
@@ -98,6 +99,9 @@ def _lookup(value: str | None) -> str | None:
         name = name.split("_", 1)[1]
     if value == "cat_button" or (value or "").startswith("cat_button_"):
         return "scenario_button"
+    resolved = IMAGE_TYPE_MAP.get(value or "")
+    if resolved in CATEGORIES:
+        return resolved
     while name:
         if name in CATEGORIES:
             return name

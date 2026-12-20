@@ -1,15 +1,17 @@
 """Wire ranges differ between Gateway devices and C2C models."""
 
 from dataclasses import dataclass
-from math import ceil, floor
 
+from .c2c_light import ColorConverter
+from .c2c_light import linear as linear
+from .gateway_light import H_RANGE as HUE
+from .gateway_light import HA_BRIGHTNESS as HA_BRIGHTNESS
+from .gateway_light import S_RANGE as SATURATION
+from .gateway_light import Bounds as Bounds
+from .gateway_light import level, scale
 from .models import HSV, MappingError
 from .spec import COLOUR_RANGES
 
-type Bounds = tuple[int, int]
-HUE: Bounds = (0, 360)
-SATURATION: Bounds = (0, 100)
-HA_BRIGHTNESS: Bounds = (1, 255)
 C2C_BRIGHTNESS: Bounds = (100, 900)
 C2C_TEMP: Bounds = (0, 1000)
 
@@ -20,24 +22,8 @@ def checked(value: object, bounds: Bounds) -> int:
     return value
 
 
-def linear(value: float, source: Bounds, target: Bounds) -> int:
-    """Scale endpoints with nearest-integer rounding, including reversed targets."""
-    return round(
-        target[0] + (value - source[0]) * (target[1] - target[0]) / (source[1] - source[0])
-    )
-
-
-def _bins(value: float, source: Bounds, target: Bounds) -> float:
-    """Inclusive discrete ranges as used by the Gateway HA adapter."""
-    return (
-        target[0]
-        - 1
-        + (value - source[0] + 1) * (target[1] - target[0] + 1) / (source[1] - source[0] + 1)
-    )
-
-
 def _scale(value: float, source: Bounds, target: Bounds) -> int:
-    return max(target[0], floor(_bins(value, source, target)))
+    return max(target[0], scale(value, source, target))
 
 
 def _mired(kelvin: int) -> int:
@@ -79,8 +65,8 @@ class LightScale:
     def level(self, value: int, *, decode: bool = False, hsv: bool = False) -> int:
         limits = self.value if hsv else self.brightness
         if decode:
-            return max(1, round(_bins(checked(value, limits), limits, HA_BRIGHTNESS)))
-        return ceil(_bins(value, HA_BRIGHTNESS, limits))
+            return level(checked(value, limits), limits, decode=True)
+        return level(value, limits)
 
 
 def encode_hsv(colour: HSV, scale: LightScale | None = None) -> dict[str, int]:
@@ -90,11 +76,8 @@ def encode_hsv(colour: HSV, scale: LightScale | None = None) -> dict[str, int]:
             "s": _scale(colour.saturation, SATURATION, scale.saturation),
             "v": scale.level(colour.brightness, hsv=True),
         }
-    return {
-        "h": linear(colour.hue, HUE, COLOUR_RANGES["h"]),
-        "s": linear(colour.saturation, SATURATION, COLOUR_RANGES["s"]),
-        "v": linear(colour.brightness, (0, 255), COLOUR_RANGES["v"]),
-    }
+    h, s, v = ColorConverter.ha_to_sber_hsv(colour.hue, colour.saturation, colour.brightness)
+    return {"h": h, "s": s, "v": v}
 
 
 def decode_hsv(raw: object, scale: LightScale | None = None) -> HSV:
@@ -107,8 +90,9 @@ def decode_hsv(raw: object, scale: LightScale | None = None) -> HSV:
             _scale(checked(s, scale.saturation), scale.saturation, SATURATION),
             scale.level(v, hsv=True, decode=True),
         )
-    return HSV(
-        linear(checked(h, COLOUR_RANGES["h"]), COLOUR_RANGES["h"], HUE),
-        linear(checked(s, COLOUR_RANGES["s"]), COLOUR_RANGES["s"], SATURATION),
-        max(1, linear(checked(v, COLOUR_RANGES["v"]), COLOUR_RANGES["v"], (0, 255))),
+    hue, saturation, brightness = ColorConverter.sber_to_ha_hsv(
+        checked(h, COLOUR_RANGES["h"]),
+        checked(s, COLOUR_RANGES["s"]),
+        checked(v, COLOUR_RANGES["v"]),
     )
+    return HSV(hue, saturation, max(1, brightness))

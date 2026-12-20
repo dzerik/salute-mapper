@@ -7,6 +7,8 @@ from typing import Any
 
 from ..converters import LightScale, decode_hsv, encode_hsv
 from ..discovery import EPOCH_PREFIXES
+from ..gateway_climate import normalize_mode
+from ..gateway_values import MILLIAMPS_PER_AMP
 from ..models import HSV, Device, Feature, HVACMode, MappingError, number
 from ..selection import select_gateway
 from ..spec import FEATURES
@@ -74,7 +76,7 @@ class GatewayCodec(Codec):
         elif key == "air_pressure":
             value = round(number(value, key) / 0.75006168)
         elif key == "current":
-            value = round(number(value, key) * 1000)
+            value = round(number(value, key) * MILLIAMPS_PER_AMP)
         elif kind == "INTEGER":
             value = int(number(value, key))
         elif kind == "ENUM":
@@ -120,7 +122,7 @@ class GatewayCodec(Codec):
         if key != "temperature" and kind == FEATURES[key].type:
             if key == "hvac_work_mode" and isinstance(raw, str):
                 try:
-                    return Feature(key, HVACMode("fan_only" if raw == "fan" else raw))
+                    return Feature(key, HVACMode(normalize_mode(raw)))
                 except ValueError as exc:
                     raise MappingError(f"{key}: unknown Gateway mode") from exc
             if kind == "FLOAT":
@@ -148,7 +150,7 @@ class GatewayCodec(Codec):
                     return Feature(
                         key, self.light_scale.white(raw, self.device.kelvin, decode=True)
                     )
-                return Feature(key, raw / 1000 if key == "current" else raw)
+                return Feature(key, raw / MILLIAMPS_PER_AMP if key == "current" else raw)
         raise MappingError(f"{key}: invalid Gateway type or payload")
 
     @classmethod

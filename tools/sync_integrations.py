@@ -7,8 +7,19 @@ from sberhome_mapper.spec import CATEGORIES
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "sberhome_mapper"
 TARGETS = {
-    "home": ("sberhome", ("origin", "products", "discovery")),
-    "bridge": ("sber_mqtt_bridge", ("links",)),
+    "home": (
+        "sberhome",
+        (
+            "origin",
+            "products",
+            "categories",
+            "discovery",
+            "gateway_light",
+            "gateway_values",
+            "gateway_climate",
+        ),
+    ),
+    "bridge": ("sber_mqtt_bridge", ("links", "errors", "modes", "c2c_light")),
     "sboom": ("sboom_ha", ("products",)),
 }
 
@@ -16,9 +27,10 @@ TARGETS = {
 def render(module: str) -> str:
     """Only the category names are needed for passive Gateway identification."""
     body = (SOURCE / f"{module}.py").read_text(encoding="utf-8")
+    for dependency in ("categories", "errors", "products"):
+        body = body.replace(f"from .{dependency} import", f"from ._mapper_{dependency} import")
     if module == "discovery":
         categories = "\n".join(f'        "{name}",' for name in sorted(CATEGORIES))
-        body = body.replace("from .products import", "from ._mapper_products import")
         body = body.replace(
             "from .spec import CATEGORIES",
             f"\nCATEGORIES = frozenset(\n    {{\n{categories}\n    }}\n)",

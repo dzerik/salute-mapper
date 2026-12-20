@@ -6,13 +6,28 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from sberhome_mapper import HSV, Device, Feature, HVACMode
+from sberhome_mapper import HSV, Device, Feature, HVACMode, _generated
 from sberhome_mapper.codecs import C2CCodec, GatewayCodec, LightScale
 from sberhome_mapper.ha import HomeAssistantMapper
 
-GATEWAY = """
+# Start profiling after imports. Record actual calls, not the mere presence of a
+# generated module in the checkout. The probes run only in child interpreters.
+TRACE = """
+import sys
+executed = set()
+def record(frame, event, arg):
+    if event == "call":
+        module = frame.f_globals.get("__name__", "").rsplit(".", 1)[-1]
+        if module.startswith("_mapper_"):
+            executed.add(module[8:] + "." + frame.f_code.co_qualname)
+sys.setprofile(record)
+"""
+
+GATEWAY = (
+    """
 import json
 from homeassistant.components.climate import HVACMode
+from custom_components.sberhome.sbermap.spec.ha_mapping import resolve_category
 from custom_components.sberhome.sbermap.transform import covers,media_players,humidifiers,vacuums
 from custom_components.sberhome.sbermap.transform.climate_helpers import (
     build_climate_set_hvac_mode_command, climate_config_for
@@ -20,6 +35,10 @@ from custom_components.sberhome.sbermap.transform.climate_helpers import (
 from custom_components.sberhome.sbermap.transform.feature_specs import FEATURE_SPECS
 from custom_components.sberhome.sbermap.transform.lights import LightConfig,build_light_command
 
+"""
+    + TRACE
+    + """
+resolve_category("cat_ledstrip_m")
 cfg=LightConfig(brightness_range=(100,900), has_brightness=True,has_colour=True)
 def light(i,hs=None):
     return {f.key:f.to_dict() for f in build_light_command(
@@ -40,19 +59,26 @@ print(json.dumps({
         ]
     ],
     "current":FEATURE_SPECS["current"].codec.to_ha(1250),
+    "executed":sorted(executed),
 }))
 """
+)
 
-BRIDGE = """
+BRIDGE = (
+    """
 import json
 from tests.hacs.test_devices_climate import ENTITY_DATA as ac_data,ClimateEntity,_make_ha_state as climate
 from tests.hacs.test_devices_light import ENTITY_DATA as lamp_data,LightEntity,_make_ha_state as light
+from custom_components.sber_mqtt_bridge import _generated
 from custom_components.sber_mqtt_bridge.devices.utils.electrical import to_sber_energy_value
 from custom_components.sber_mqtt_bridge.devices.fan_speed_mixin import _percentage_to_sber_speed
 from custom_components.sber_mqtt_bridge.devices.sensor_temp import _to_mmhg
 from custom_components.sber_mqtt_bridge.devices.scenario_button import map_event_type
 from custom_components.sber_mqtt_bridge.devices.tv import _volume_converter
 from custom_components.sber_mqtt_bridge.devices.vacuum_cleaner import _SBER_CMD_TO_HA_SERVICE
+"""
+    + TRACE
+    + """
 lamp=LightEntity(lamp_data)
 ac=ClimateEntity(ac_data)
 def state(entity,data):
@@ -71,8 +97,11 @@ print(json.dumps({
     "volume":_volume_converter({"volume_level":0.458}),
     "vacuum":_SBER_CMD_TO_HA_SERVICE,
     "current":to_sber_energy_value("current","1.25","A",category="socket"),
-}))
+    "executed":sorted(executed),
+    "catalog":{key:getattr(_generated,key) for key in _generated.__all__},
+},default=sorted))
 """
+)
 
 
 def run(path: Path, probe: str) -> dict[str, Any]:
@@ -93,12 +122,61 @@ def check(label: str, actual: object, expected: object) -> None:
         raise SystemExit(f"{label} mismatch: {actual!r} vs {expected!r}")
 
 
+def check_usage(profile: str, executed: list[str], required: set[str]) -> None:
+    """Reject matching numerical results produced by a local duplicate."""
+    if missing := required.difference(executed):
+        raise SystemExit(f"{profile} did not call: {', '.join(sorted(missing))}")
+    print(f"{profile} mapper calls verified: {', '.join(sorted(required))}")
+
+
+def check_catalog(actual: dict[str, Any]) -> None:
+    """Compare every public generated constant, ignoring only the extraction timestamp."""
+    expected = json.loads(
+        json.dumps({key: getattr(_generated, key) for key in _generated.__all__}, default=sorted)
+    )
+    names = (expected.keys() | actual.keys()) - {"SPEC_GENERATED_AT"}
+    differences = [
+        name
+        for name in sorted(names)
+        if name not in actual or name not in expected or actual[name] != expected[name]
+    ]
+    if differences:
+        raise SystemExit("Generated tables differ: " + ", ".join(differences))
+    print(f"Verified {len(names)} generated constants")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("home", type=Path)
     parser.add_argument("bridge", type=Path)
+    parser.add_argument("--check-usage", action="store_true", help="Require actual mapper calls")
+    parser.add_argument("--check-catalog", action="store_true", help="Compare generated tables")
     args = parser.parse_args()
     gw, bridge = run(args.home, GATEWAY), run(args.bridge, BRIDGE)
+    if args.check_catalog:
+        check_catalog(bridge["catalog"])
+    if args.check_usage:
+        check_usage(
+            "Gateway",
+            gw["executed"],
+            {
+                "categories.resolve_category",
+                "gateway_light.light_command",
+                "gateway_climate.mode_command",
+                "gateway_values.IntegerScaleCodec.to_ha",
+            },
+        )
+        check_usage(
+            "C2C",
+            bridge["executed"],
+            {
+                "c2c_light.ColorConverter.ha_to_sber_hsv",
+                "c2c_light.LinearConverter.ha_to_sber",
+                "modes.work_state",
+                "modes.FanModes.read",
+                "modes.percentage_to_speed",
+            },
+        )
     lamp = Device.light()
     ac = Device.climate()
     for profile, expected, codec, climate in [
