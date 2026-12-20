@@ -12,3 +12,5 @@ dist/
 .idea/
 .serena/
 *.iml
+
+schemas/sber_page_hashes.json

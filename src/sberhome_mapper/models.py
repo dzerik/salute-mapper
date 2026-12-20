@@ -1,6 +1,6 @@
 """Domain values use Celsius, amperes, watts, volts and HA brightness."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from math import isfinite
@@ -18,6 +18,26 @@ class HVACMode(StrEnum):
     DRY = "dry"
     FAN_ONLY = "fan_only"
     AUTO = "auto"
+    AIR_PURIFICATION = "air_purification"
+    COMFORTABLE_SLEEP = "comfortable_sleep"
+    ECO = "eco"
+    FAST_COOLING = "fast_cooling"
+    FAST_HEATING = "fast_heating"
+    SELF_CLEANING = "self_cleaning"
+    TURBO = "turbo"
+
+
+BASIC_MODES = (HVACMode.COOL, HVACMode.HEAT, HVACMode.DRY, HVACMode.FAN_ONLY, HVACMode.AUTO)
+C2C_MODES = {mode: str(mode) for mode in HVACMode}
+C2C_MODES.update(
+    {
+        HVACMode.COOL: "cooling",
+        HVACMode.HEAT: "heating",
+        HVACMode.DRY: "dehumidification",
+        HVACMode.FAN_ONLY: "ventilation",
+    }
+)
+WIRE_MODES = {v: k for k, v in C2C_MODES.items()}
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,9 +139,78 @@ class Device:
     kelvin: tuple[int, int] = (2700, 6500)
 
     target: tuple[int, int, int] = (5, 50, 1)
+    choices: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    limits: tuple[tuple[str, tuple[float, ...]], ...] = ()
+
+    @classmethod
+    def for_category(
+        cls,
+        category: str,
+        features: Iterable[str] | None = None,
+        *,
+        choices: Mapping[str, Iterable[str]] | None = None,
+        limits: Mapping[str, tuple[float, ...]] | None = None,
+        kelvin: tuple[int, int] = (2700, 6500),
+    ) -> "Device":
+        """Select actual optional keys, or the whole profile for a reference model.
+
+        Choices and limits use C2C units and names. The constructor adds required keys.
+        """
+        if category not in CATEGORIES:
+            raise MappingError(f"Unknown category {category!r}")
+        spec = CATEGORIES[category]
+        keys = spec.features if features is None else spec.required.union(features)
+        options = {k: tuple(v) for k, v in (choices or {}).items()}
+        ranges = {k: tuple(r) for k, r in (limits or {}).items()}
+        for key, values in options.items():
+            if (
+                key not in keys
+                or key not in spec.features
+                or FEATURES[key].narrowing != "enum_subset"
+                or not values
+                or len(set(values)) != len(values)
+                or not set(values) <= FEATURES[key].values
+            ):
+                raise MappingError(f"{key}: invalid enum subset")
+        modes: tuple[HVACMode, ...] = ()
+        fan = FanModes()
+        if "hvac_work_mode" in keys:
+            modes = tuple(WIRE_MODES[x] for x in options.pop("hvac_work_mode", tuple(WIRE_MODES)))
+        if "hvac_air_flow_power" in keys:
+            fan = FanModes(
+                options.pop(
+                    "hvac_air_flow_power", tuple(sorted(FEATURES["hvac_air_flow_power"].values))
+                )
+            )
+        target = ranges.pop("hvac_temp_set", (5, 50, 1))
+        if (
+            ("hvac_temp_set" in (limits or {}) and "hvac_temp_set" not in keys)
+            or len(target) != 3
+            or any(type(v) is not int for v in target)
+        ):
+            raise MappingError("Invalid target temperature range")
+        return cls(
+            category,
+            keys,
+            modes,
+            fan,
+            kelvin,
+            (int(target[0]), int(target[1]), int(target[2])),
+            tuple(sorted(options.items())),
+            tuple(sorted(ranges.items())),
+        )
+
+    def options(self, key: str) -> tuple[str, ...]:
+        """Allowed enum values in the C2C vocabulary."""
+        if key == "hvac_work_mode":
+            return tuple(C2C_MODES[m] for m in self.modes)
+        if key == "hvac_air_flow_power":
+            return self.fan.values
+        spec = FEATURES[key]
+        return dict(self.choices).get(key, tuple(sorted(spec.values)))
 
     def __post_init__(self) -> None:
-        if self.category not in {"light", "hvac_ac", "socket"}:
+        if self.category not in CATEGORIES:
             raise MappingError(f"Unsupported category {self.category!r}")
         spec = CATEGORIES[self.category]
         if not spec.required <= self.features <= spec.features:
@@ -146,19 +235,50 @@ class Device:
             "hvac_air_flow_power" in self.features
         ) != bool(self.fan.values):
             raise MappingError("Missing or orphaned climate options")
-        if self.category == "hvac_ac" and self.features - {
-            "online",
-            "on_off",
-            "temperature",
-            "hvac_temp_set",
-            "hvac_work_mode",
-            "hvac_air_flow_power",
-        }:
-            raise MappingError("Unsupported climate feature")
+        for group in spec.any_of:
+            if not self.features.intersection(group):
+                raise MappingError(f"{self.category}: need one of {sorted(group)}")
+        for key, values in self.choices:
+            if (
+                key not in self.features
+                or FEATURES[key].narrowing != "enum_subset"
+                or not values
+                or not set(values) <= FEATURES[key].values
+            ):
+                raise MappingError(f"{key}: invalid choices")
+        for key, grid in self.limits:
+            if key not in self.features or key in {
+                "light_brightness",
+                "light_colour_temp",
+                "hvac_temp_set",
+            }:
+                raise MappingError(f"{key}: unsupported range")
+            item = FEATURES[key]
+            if (
+                item.narrowing not in ("range_and_step", "range_only")
+                or not item.bounds
+                or len(grid) != (3 if item.type == "INTEGER" else 2)
+            ):
+                raise MappingError(f"{key}: invalid range")
+            if not item.bounds[0] <= number(grid[0], key) <= number(grid[1], key) <= item.bounds[1]:
+                raise MappingError(f"{key}: limits exceed specification")
+            if len(grid) == 3 and (
+                any(type(i) is not int for i in grid)
+                or grid[2] <= 0
+                or (grid[1] - grid[0]) % grid[2]
+                or grid[2] % (item.step or 1)
+            ):
+                raise MappingError(f"{key}: invalid integer grid")
 
     @property
     def capabilities(self) -> frozenset[str]:
         return frozenset(k for k in self.features if FEATURES[k].writable)
+
+    @property
+    def events(self) -> frozenset[str]:
+        return frozenset(
+            k for k in self.features if FEATURES[k].usage == "event_only" or k.endswith("_event")
+        )
 
     @property
     def properties(self) -> frozenset[str]:
@@ -186,7 +306,7 @@ class Device:
     def climate(
         cls,
         *,
-        modes: tuple[HVACMode, ...] = tuple(HVACMode),
+        modes: tuple[HVACMode, ...] = BASIC_MODES,
         fan_modes: tuple[str, ...] = (),
         presets: tuple[str, ...] = (),
         target: tuple[int, int, int] = (5, 50, 1),
@@ -234,8 +354,12 @@ class Device:
                 and 1 <= value.brightness <= 255
             ):
                 raise MappingError(f"{key}: invalid HSV")
-        elif key == "light_mode":
-            if not isinstance(value, str) or value not in spec.values:
+        elif spec.type == "ENUM":
+            if (
+                not isinstance(value, str)
+                or not value
+                or (value not in self.options(key) if spec.values else value != spec.example)
+            ):
                 raise MappingError(f"{key}: unknown mode")
         elif spec.type == "BOOL":
             if type(value) is not bool:
@@ -261,6 +385,20 @@ class Device:
                 and not n.is_integer()
             ):
                 raise MappingError(f"{key}: expected whole number")
+            if grid := dict(self.limits).get(key):
+                wire = (
+                    int(n * 10)
+                    if key == "temperature"
+                    else round(n * 1000)
+                    if key == "current"
+                    else round(n)
+                    if spec.type == "INTEGER"
+                    else n
+                )
+                if not grid[0] <= wire <= grid[1] or (
+                    len(grid) == 3 and (wire - grid[0]) % grid[2]
+                ):
+                    raise MappingError(f"{key}: outside device limits")
             if not low <= n <= high:
                 raise MappingError(f"{key}: outside {low}..{high}")
         else:
@@ -273,11 +411,18 @@ class Device:
             if feature.key in seen:
                 raise MappingError(f"Duplicate feature {feature.key}")
             self.validate(feature, command=command)
+            if not command and FEATURES[feature.key].usage in {"command_only", "event_only"}:
+                raise MappingError(f"{feature.key}: not a state")
             seen.add(feature.key)
         if command and not result:
             raise MappingError("Empty command")
         if command:
             values = {item.key: item.value for item in result}
+            for prefix in ("open_", "open_left_", "open_right_"):
+                if prefix + "set" in values and prefix + "percentage" in values:
+                    raise MappingError("Conflicting movement commands")
+            if "unlock" in values and "reject_call" in values:
+                raise MappingError("Conflicting intercom commands")
             if values.get("on_off") is False and len(result) > 1:
                 raise MappingError("Conflicting off and update commands")
             if (

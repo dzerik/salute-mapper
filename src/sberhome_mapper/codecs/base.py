@@ -48,11 +48,28 @@ class Codec(ABC):
     @abstractmethod
     def _decode(self, key: str, packet: Mapping[str, Any]) -> Feature: ...
 
+    def encode_event(self, feature: Feature) -> Packet:
+        if feature.key not in self.device.events:
+            raise MappingError(f"{feature.key}: not an event")
+        return self.encode(feature)
+
+    def decode_event(self, packet: Mapping[str, Any]) -> Feature:
+        feature = self.decode(packet)
+        if feature.key not in self.device.events:
+            raise MappingError(f"{feature.key}: not an event")
+        return feature
+
+    def _command(self, feature: Feature) -> Packet:
+        return self._encode(feature)
+
+    def _checked_command(self, features: Iterable[Feature]) -> tuple[Feature, ...]:
+        return self.device.checked(features, command=True)
+
     def encode_command(self, features: Iterable[Feature]) -> list[Packet]:
-        return [self._encode(f) for f in self.device.checked(features, command=True)]
+        return [self._command(f) for f in self._checked_command(features)]
 
     def decode_command(self, packets: Iterable[Mapping[str, Any]]) -> tuple[Feature, ...]:
-        return self.device.checked(map(self.decode, packets), command=True)
+        return self._checked_command(map(self.decode, packets))
 
     def encode_state(self, features: Iterable[Feature]) -> list[Packet]:
         return [self._encode(f) for f in self.device.checked(features, command=False)]

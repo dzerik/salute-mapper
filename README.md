@@ -41,26 +41,73 @@ assert calls[0].service == "set_preset_mode"
 assert calls[0].data == {"preset_mode": "Boost"}
 ```
 
-## Границы прототипа
+## Какие устройства поддержаны
 
-Снимок справочника C2C содержит 29 категорий и 96 функций. Исполняемые преобразования версии 0.1.0 охватывают следующие три категории.
+Версия 0.2.0 использует снимок из 29 категорий, 96 функций и 227 связей между ними. Кодеки преобразуют все связи из снимка с учётом допустимого направления. Категории Сбера и соответствующие домены HA перечислены ниже.
 
-| Категория | Фабрика | Возможности |
-|---|---|---|
-| `light` | `Device.light()` | Питание, яркость, HSV, белый свет, цветовая температура |
-| `hvac_ac` | `Device.climate()` | Питание, измеренная и целевая температуры, пять режимов работы, скорости вентилятора и программы Boost и Sleep |
-| `socket` | `Device.socket()` | Питание, ток, напряжение, мощность и опциональный `child_lock` |
+| Домен HA | Категории |
+|---|---|
+| `light` | `light`, `led_strip` |
+| `switch` | `relay`, `socket`, `kettle` |
+| `climate` | `hvac_ac`, `hvac_boiler`, `hvac_heater`, `hvac_radiator`, `hvac_underfloor_heating` |
+| `fan`, `humidifier` | `hvac_fan`, `hvac_air_purifier`, `hvac_humidifier` |
+| `cover`, `valve` | `curtain`, `gate`, `window_blind`, `valve` |
+| `media_player`, `vacuum` | `tv`, `vacuum_cleaner` |
+| `sensor` | `sensor_temp`, `sensor_air` |
+| `binary_sensor` | `sensor_door`, `sensor_water_leak`, `sensor_gas`, `sensor_smoke`, `sensor_pir`, `intercom`, `hub` |
+| `event` | `scenario_button` |
 
-Набор функций конкретной модели задаёт вызывающий код. Для выключателя без измерителей используйте `Device.socket(measurements=())`. Для климатического устройства укажите реально поддерживаемые `modes`, `fan_modes`, `presets` и целочисленную сетку `target=(min, max, step)`. При совпадении программы и скорости обратная команда предпочитает скорость. Если у устройства нет соответствующего режима, библиотека отклоняет команду. Для `child_lock` поддержаны форматы Сбера, привязку к отдельной сущности HA определяет интеграция.
+### Выбор функций
 
-## Как передавать данные
+`Device.for_category("curtain")` возвращает полную эталонную модель. У конкретного устройства может быть меньше возможностей. Для него передайте в `features` только фактические дополнительные функции. Обязательные поля добавляются автоматически. Пустая условная группа, неизвестная функция, команда для датчика и значение вне диапазона приводят к `MappingError`.
 
-- `Feature(key, value)` содержит одно значение в общих единицах. `Device.properties` перечисляет ключи только для чтения, `Device.capabilities` — доступные для записи в протоколе.
-- `HomeAssistantMapper.read(state, attributes)` читает состояние HA. `as_state(features)` возвращает словарь с состоянием и атрибутами. Приведение единиц и сбор показаний связанных датчиков выполняются до вызова. Передавайте ток в амперах, напряжение в вольтах, мощность в ваттах и температуру в градусах Цельсия.
-- `from_service(service, data, current=...)` принимает имя сервиса без домена, параметры без идентификатора сущности и при необходимости текущие атрибуты света. `to_services(features)` возвращает список планов `ServiceCall`. Вызов сервиса и выбор цели выполняет интеграция.
-- `encode` и `decode` преобразуют один атрибут. Для списка состояний используйте `encode_state` и `decode_state`. Для команд всегда используйте `encode_command` и `decode_command`. Они дополнительно проверяют доступность записи, конфликтующие команды и дубли. При ошибке возбуждается `MappingError`.
-- `GatewayCodec.read_reported` обрабатывает неоднородный список `reported_state`, включая строковые целые числа. В результате `Report` доступны корректные `features` и имена пропущенных `skipped`. При дублировании остаётся первое корректное значение. Выбор между `reported_state` и `desired_state` остаётся за интеграцией.
-- `C2CCodec.model()` формирует поля `category`, `features` и `allowed_values` для описания модели. Остальные поля, зависимости и идентификатор добавляет мост.
+```python
+from sberhome_mapper import Device, Feature
+from sberhome_mapper.codecs import GatewayCodec, C2CCodec
+from sberhome_mapper.ha import HomeAssistantMapper, ServiceCall
+
+device = Device.for_category(
+    "curtain", features=["open_set"], choices={"open_set": ["open", "close", "stop"]}
+)
+ha = HomeAssistantMapper(device)
+command = ha.from_service("stop_cover", {})
+assert GatewayCodec(device).encode_command(command)[0]["key"] == "open_state"
+assert C2CCodec(device).encode_command(command)[0]["key"] == "open_set"
+assert ha.to_services(command) == [ServiceCall("cover", "stop_cover", {})]
+
+socket = HomeAssistantMapper.from_ha("switch", {"device_class": "outlet"}, linked=["child_lock"])
+assert socket.to_services([Feature("child_lock", True)])[0].target == "child_lock"
+```
+
+- `choices` ограничивает перечисления, `limits` задаёт числовые границы и целочисленный шаг в единицах C2C. Для яркости и цветовой температуры есть отдельные шкалы. Специализированные конструкторы `Device.light`, `Device.socket` и `Device.climate` сохранены.
+- `HomeAssistantMapper.from_ha(domain, attributes, category=..., features=...)` выбирает профиль по домену, классу и атрибутам. При неоднозначности укажите категорию явно. Отсутствующие в метаданных возможности можно добавить через `features`. Для климатических устройств указывайте режимы и программы с исходным написанием.
+- `GatewayCodec.from_device(record)` читает словарь Gateway с `full_categories`, `image_set_type`, `attributes` и `reported_state`. Ключи вне справочника доступны в результате распознавания. Для ламп со своими шкалами передавайте ограничения из `attributes`.
+- `C2CCodec.model()` формирует поля `category`, `features` и `allowed_values`. Идентификаторы, зависимости модели и публикация остаются у моста.
+
+### Состояния, события и команды
+
+`Feature(key, value)` содержит одно нормализованное значение. `Device.properties`, `Device.capabilities` и `Device.events` отражают назначение функций в схеме. Физическая доступность зависит от привязок устройства.
+
+- `read(state, attributes)` и `as_state(features)` работают с основной сущностью. `entities` описывает возможные проекции по ключам. `read_entity(key, state, attributes)` и `as_entities(features)` служат для отдельных датчиков и настроек. У показаний учитывается `unit_of_measurement`. Отсутствующее показание возвращается как `None`.
+- `from_event(key, event_type)` и `as_event(feature)` обрабатывают нажатия и движение. Вызывайте их по факту события. Повторный опрос состояния не должен воспроизводить последнее нажатие. Отпускание после удержания игнорируется.
+- `from_service(service, data, current=..., target=...)` принимает имя сервиса без домена, параметры и логическую цель. `to_services(features)` возвращает весь план из `ServiceCall`. Значение `target=None` указывает на основную сущность. Соответствие целей реальным `entity_id` задаёт интеграция.
+- Для отдельной кнопки, переключателя, числа, выбора режима, пульта или створки укажите ключ в `linked`. Например, `linked=["unlock"]` связывает открытие домофона с `button.press` на цели `unlock`. Действия без однозначного сервиса HA задаются явно через `bindings={Feature("button_event", "double_click"): ServiceCall("script", "turn_on", {}, "kitchen")}`. При отсутствии привязки команда отклоняется. Режим света требует цвета или температуры. Отдельные функции Сбера могут иметь одинаковый результат в HA, например `resume` и `start` пылесоса.
+- `encode` и `decode` преобразуют один атрибут. Для обмена используйте парные методы `encode_state` и `decode_state`, `encode_command` и `decode_command`, `encode_event` и `decode_event`. Они проверяют направление, конфликты и дубли. `GatewayCodec.read_reported` пропускает неизвестные и повреждённые атрибуты и возвращает их имена в `skipped`. Значения состояний находятся в `features`, отдельные события в `events`. При повторах сохраняется первое корректное значение состояния.
+
+## Колонки и другие устройства StarOS
+
+[Пример распознавания и команд](examples/discovery.py) использует только демонстрационные записи. Модуль `sberhome_mapper.discovery` принимает уже собранные данные. Опрос сети и получение списка устройств выполняет интеграция.
+
+| Функция | Входные данные |
+|---|---|
+| `identify(record)` | Словарь Gateway или DTO. Учитываются известные `full_categories[].slug`, `device_info.model`, распознанный `device_info.product_id`, `device_type_name` и токены `image_set_type` |
+| `identify_staros(record)` | Поле `product` записи StarOS из `/v18/devices` |
+| `identify_mdns(properties)` | Поле `type` из TXT сервиса `_staros._tcp`, включая байтовые ключи и значения |
+| `discover(devices, staros=..., mdns=...)` | Одна запись на устройство Gateway в исходном порядке. Сопоставление по уникальным `serial_number`, `serialNumber` и `id` mDNS |
+
+Поле `category` сохраняет группу `sber_speaker` для совместимости. Поля `kind` и `family` разделяют колонки Boom и Aura, экран Portal, приставки Box и Satellite. Эти устройства не входят в каталог C2C. `sources`, `model_source` и `conflicts` объясняют решение. При конфликте проверьте исходные данные до объединения сущностей.
+
+Модель берётся из явного поля Gateway или подтверждённого кода продукта. В текущей таблице есть соответствие `sberboom-r2` → SberBoom Home. Для остальных продуктов сохраняется исходный код. Картинка позволяет определить семейство, точная модель может остаться `None`. Имя, комната и диагностические возможности вроде `zigbee_ready` и `staros_has_hub` не используются как свидетельство конкретной модели. Поле `features` перечисляет ключи атрибутов и показаний, независимо от их значений.
 
 ## Единицы и точность
 
@@ -70,11 +117,12 @@ assert calls[0].data == {"preset_mode": "Boost"}
 | Целевая температура 22 °C | целое `22` | строка `"22"` |
 | Режим охлаждения | `cool` | `cooling` |
 | Ток 1,25 А | целое `1250` | строка `"1250"` |
+| Давление 760 мм рт. ст. | целое `1013` гПа | строка `"760"` |
 | Цвет | `COLOR` и `color_value` | `COLOUR` и `colour_value` |
 
 Внутренняя шкала яркости составляет 1–255. Вызов `turn_on` с яркостью 0 превращается в выключение. Для цвета `HSV` используются градусы, проценты и яркость HA. В цветном режиме яркость задаётся компонентом V. При изменении одной яркости передайте текущие `hs_color` и `color_mode` в `current`, чтобы сохранить цвет.
 
-Диапазоны Gateway задаются через `LightScale` или извлекаются методом `GatewayCodec.for_light(attributes, kelvin=(2700, 6500))` из метаданных конкретной лампы. C2C использует диапазон яркости 100–900 из MQTT-SberGate. Форматы используют разное округление. При преобразованиях с меньшей точностью возможны потери. Для C2C дробная часть десятых градуса отбрасывается так же, как в адаптере кондиционера моста.
+Диапазоны Gateway задаются через `LightScale` или извлекаются методом `GatewayCodec.for_light(attributes, kelvin=(2700, 6500))` из метаданных конкретной лампы. C2C использует диапазон яркости 100–900 из MQTT-SberGate. Форматы используют разное округление. При преобразованиях с меньшей точностью возможны потери. Кондиционер передаёт температуру с отсечением дробной части десятых градуса. Датчик качества воздуха округляет её до ближайшей десятой.
 
 ## Разработка
 
@@ -92,13 +140,24 @@ uv build
 uv run --locked python tools/compare_projects.py ../ha-sberhome ../MQTT-SberGate
 ```
 
-## Обновление справочника
+## Обновление схем и генерация
 
-Источник — [документация Сбера](https://developers.sber.ru/docs/ru/smarthome/c2c/functions), обработанная `tools/fetch_sber_schemas.py` из MQTT-SberGate. В пакет входят факты о функциях, ограничениях и категориях из снимка. Для `reject_call` и `unlock` сохранены примеры без объявления исчерпывающего перечня. Время снимка и источник находятся в `sberhome_mapper.spec`.
+В каталоге `schemas/` находятся снимки справочника Сбера и примеров моделей. Сборщик и генератор перенесены из локального MQTT-SberGate. Рабочий пакет, сборка и тесты не требуют доступа к этому репозиторию.
+
+Повторная генерация из локального снимка работает без сети.
 
 ```bash
-spec=../MQTT-SberGate/tests/hacs/__snapshots__/sber_full_spec.json
-uv run --locked python tools/import_catalog.py "$spec" --check
+uv run --locked python tools/codegen.py
+uv run --locked python tools/codegen.py --check
 ```
 
-Для обновления повторите последнюю команду без `--check`, изучите изменения `catalog.json` и повторите тесты. Во время обычной работы пакету исходный снимок и соседние проекты не нужны.
+Первая команда проверяет входные данные и создаёт 11 модулей в `src/sberhome_mapper/_generated/` и `catalog.json`. Вторая сравнивает ожидаемый результат с файлами на диске без записи. Снимок включает типы, значения, диапазоны, шаги, обязательность, условия, подписи и структуры сообщений. У `reject_call` и `unlock` документация даёт только примеры. Используются известные значения `reject` и `unlock`. Для `hcho_float`, `tvoc_float` и источника HDMI предусмотрены варианты записи из примеров Сбера.
+
+Чтобы обновить данные из [документации Сбера](https://developers.sber.ru/docs/ru/smarthome/c2c/functions), запустите следующие команды.
+
+```bash
+uv run --locked python tools/fetch_sber_schemas.py && uv run --locked python tools/codegen.py
+uv run --locked python -m pytest -q
+```
+
+Сборщик сверяет индексы и хеши статей и читает HTML по HTTP. Первый запуск, изменение парсера или флаг `--full` вызывают полное обновление. Кэш `sber_page_hashes.json` остаётся локальным. При неполном извлечении проверьте сообщения сборщика и изменения снимков. Наличие новой функции в справочнике ещё не задаёт способ её управления через HA.

@@ -7,6 +7,7 @@ from typing import Any
 
 from ..converters import LightScale, decode_hsv, encode_hsv
 from ..models import HSV, Device, Feature, HVACMode, MappingError, number
+from ..selection import select_gateway
 from ..spec import FEATURES
 from .base import Codec, Packet, pack, unpack
 
@@ -17,6 +18,7 @@ class Report:
 
     features: tuple[Feature, ...]
     skipped: tuple[str, ...]
+    events: tuple[Feature, ...] = ()
 
 
 def _range(raw: Mapping[str, Any]) -> tuple[int, int]:
@@ -28,11 +30,36 @@ class GatewayCodec(Codec):
         super().__init__(device)
         self.light_scale = light_scale or LightScale()
 
+    def _command(self, feature: Feature) -> Packet:
+        key, value = feature.key, feature.value
+        if key in ("open_set", "open_left_set", "open_right_set"):
+            if value == "stop":
+                return {"key": key.removesuffix("set") + "state", **pack("ENUM", "stop")}
+            return {"key": key, **pack("INTEGER", 100 if value == "open" else 0)}
+        if key in ("open_percentage", "open_left_percentage", "open_right_percentage"):
+            return {
+                "key": key.removesuffix("percentage") + "set",
+                **pack("INTEGER", int(number(value, key))),
+            }
+        if key == "volume":
+            return {"key": "direction", **pack("ENUM", value)}
+        if key == "vacuum_cleaner_command" and value == "return_to_dock":
+            return {"key": key, **pack("ENUM", "return_to_base")}
+        return self._encode(feature)
+
     def _encode(self, feature: Feature) -> Packet:
         key = feature.key
         value: object = feature.value
         kind = FEATURES[key].type
-        if key == "light_colour" and isinstance(value, HSV):
+        if key == "temp_unit_view":
+            value = "celsius" if value == "c" else "fahrenheit"
+        elif key == "pir":
+            return {"key": key, **pack("BOOL", True)}
+        elif key == "vacuum_cleaner_status":
+            value = {"pause": "paused", "returning_to_dock": "returning"}.get(
+                str(value), str(value)
+            )
+        elif key == "light_colour" and isinstance(value, HSV):
             kind = "COLOR"
             value = encode_hsv(value, self.light_scale)
         elif key == "light_brightness":
@@ -42,6 +69,8 @@ class GatewayCodec(Codec):
         elif key == "temperature":
             kind = "FLOAT"
             value = number(value, key)
+        elif key == "air_pressure":
+            value = round(number(value, key) / 0.75006168)
         elif key == "current":
             value = round(number(value, key) * 1000)
         elif kind == "INTEGER":
@@ -54,10 +83,34 @@ class GatewayCodec(Codec):
         key = packet.get("key") if isinstance(packet, Mapping) else None
         if isinstance(key, str) and key in ("cur_current", "cur_voltage", "cur_power"):
             packet = {**packet, "key": key.removeprefix("cur_")}
+        elif (
+            isinstance(key, str)
+            and key in ("open_set", "open_left_set", "open_right_set")
+            and packet.get("type") == "INTEGER"
+        ):
+            _, position = unpack(packet)
+            if type(position) is int and position in (0, 100) and key in self.device.features:
+                packet = {"key": key, **pack("ENUM", "open" if position else "close")}
+            else:
+                packet = {**packet, "key": key.removesuffix("set") + "percentage"}
+        elif (
+            isinstance(key, str)
+            and key in ("open_state", "open_left_state", "open_right_state")
+            and packet.get("enum_value") == "stop"
+        ):
+            packet = {**packet, "key": key.removesuffix("state") + "set"}
+        elif key == "direction" and packet.get("enum_value") in ("+", "-"):
+            packet = {**packet, "key": "volume"}
         return super().decode(packet)
 
     def _decode(self, key: str, packet: Mapping[str, Any]) -> Feature:
         kind, raw = unpack(packet)
+        if key == "pir" and kind == "BOOL" and raw is True:
+            return Feature("pir", "pir")
+        if key == "air_pressure" and kind in ("INTEGER", "FLOAT"):
+            return Feature(key, round(number(raw, key) * 0.75006168))
+        if key == "humidity" and kind == "FLOAT":
+            return Feature(key, round(number(raw, key)))
         if key == "temperature" and kind in ("INTEGER", "FLOAT"):
             return Feature(key, number(raw, key))
         if key == "light_colour" and kind == "COLOR":
@@ -68,8 +121,22 @@ class GatewayCodec(Codec):
                     return Feature(key, HVACMode("fan_only" if raw == "fan" else raw))
                 except ValueError as exc:
                     raise MappingError(f"{key}: unknown Gateway mode") from exc
-            if key in {"light_mode", "hvac_air_flow_power"} and isinstance(raw, str):
-                return Feature(key, raw)
+            if kind == "FLOAT":
+                return Feature(key, number(raw, key))
+            if kind == "ENUM" and isinstance(raw, str):
+                aliases = {
+                    "temp_unit_view": {"celsius": "c", "fahrenheit": "f"},
+                    "vacuum_cleaner_command": {"return_to_base": "return_to_dock"},
+                    "vacuum_cleaner_status": {
+                        "running": "cleaning",
+                        "returning": "returning_to_dock",
+                        "paused": "pause",
+                        "charging": "docked",
+                    },
+                }
+                if key in ("open_state", "open_left_state", "open_right_state"):
+                    return Feature(key, {"closed": "close", "opened": "open"}.get(raw, raw))
+                return Feature(key, aliases.get(key, {}).get(raw, raw))
             if kind == "BOOL" and isinstance(raw, bool):
                 return Feature(key, raw)
             if kind == "INTEGER" and type(raw) is int:
@@ -81,6 +148,14 @@ class GatewayCodec(Codec):
                     )
                 return Feature(key, raw / 1000 if key == "current" else raw)
         raise MappingError(f"{key}: invalid Gateway type or payload")
+
+    @classmethod
+    def from_device(cls, record: Mapping[str, Any]) -> "GatewayCodec":
+        device = select_gateway(record)
+        if device.category in ("light", "led_strip"):
+            scale = cls.for_light(record.get("attributes") or []).light_scale
+            return cls(device, light_scale=scale)
+        return cls(device)
 
     @classmethod
     def for_light(
@@ -114,8 +189,16 @@ class GatewayCodec(Codec):
         """Read a heterogeneous Gateway report without weakening strict command validation."""
         readings: dict[str, Feature] = {}
         skipped = []
+        events: list[Feature] = []
         for packet in packets:
+            if not isinstance(packet, Mapping):
+                skipped.append("<invalid>")
+                continue
             key = packet.get("key")
+            if "type" not in packet:
+                fields = [k for k in packet if isinstance(k, str) and k.endswith("_value")]
+                if len(fields) == 1:
+                    packet = {**packet, "type": fields[0].removesuffix("_value").upper()}
             raw = packet.get("integer_value")
             if (
                 packet.get("type") == "INTEGER"
@@ -128,8 +211,11 @@ class GatewayCodec(Codec):
             except MappingError:
                 skipped.append(str(key))
                 continue
-            if feature.key in readings:
+            if feature.key in self.device.events:
+                events.append(feature)
+                continue
+            if feature.key in readings or FEATURES[feature.key].usage == "command_only":
                 skipped.append(str(key))
                 continue
             readings[feature.key] = feature
-        return Report(tuple(readings.values()), tuple(skipped))
+        return Report(tuple(readings.values()), tuple(skipped), tuple(events))

@@ -1,25 +1,31 @@
 """Sber C2C model and nested MQTT state values."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from ..converters import C2C_BRIGHTNESS, c2c_white, checked, decode_hsv, encode_hsv, linear
+from ..models import C2C_MODES as _MODES
 from ..models import HSV, Feature, HVACMode, MappingError, number
+from ..models import WIRE_MODES as _REVERSE
 from ..spec import FEATURES
 from .base import Codec, Packet, pack, unpack
 
-_MODES = {
-    HVACMode.COOL: "cooling",
-    HVACMode.HEAT: "heating",
-    HVACMode.DRY: "dehumidification",
-    HVACMode.FAN_ONLY: "ventilation",
-    HVACMode.AUTO: "auto",
-}
-_REVERSE = {v: k for k, v in _MODES.items()}
-
 
 class C2CCodec(Codec):
+    def _checked_command(self, features: Iterable[Feature]) -> tuple[Feature, ...]:
+        batch = super()._checked_command(features)
+        for feature in batch:
+            spec = FEATURES[feature.key]
+            if (
+                spec.step
+                and spec.step > 1
+                and spec.bounds
+                and (number(feature.value, feature.key) - spec.bounds[0]) % spec.step
+            ):
+                raise MappingError(f"{feature.key}: expected step {spec.step}")
+        return batch
+
     def _encode(self, feature: Feature) -> Packet:
         key = feature.key
         value: object = feature.value
@@ -33,7 +39,8 @@ class C2CCodec(Codec):
         elif key == "hvac_work_mode":
             value = _MODES[HVACMode(str(value))]
         elif key == "temperature":
-            value = int(number(value, key) * 10)
+            scaled = number(value, key) * 10
+            value = round(scaled) if self.device.category == "sensor_air" else int(scaled)
         elif key in ("power", "voltage"):
             value = round(number(value, key))
         elif key == "current":
@@ -66,7 +73,18 @@ class C2CCodec(Codec):
             return Feature(key, _REVERSE[raw])
         if key == "light_colour":
             return Feature(key, decode_hsv(raw))
-        if key in {"light_mode", "hvac_air_flow_power"} and isinstance(raw, str):
+        if kind == "FLOAT":
+            # These two function pages quote decimal readings despite the numeric envelope.
+            if (
+                key in {"hcho_float", "tvoc_float"}
+                and isinstance(raw, str)
+                and re.fullmatch(r"[0-9]{1,8}\.[0-9]{1,12}", raw)
+            ):
+                raw = float(raw)
+            return Feature(key, number(raw, key))
+        if key == "source" and isinstance(raw, str):
+            return Feature(key, raw.casefold())
+        if kind == "ENUM" and key != "hvac_work_mode" and isinstance(raw, str):
             return Feature(key, raw)
         if kind == "BOOL" and isinstance(raw, bool):
             return Feature(key, raw)
@@ -87,13 +105,23 @@ class C2CCodec(Codec):
                 "type": "INTEGER",
                 "integer_values": {"min": str(low), "max": str(high), "step": str(step)},
             }
-        for key, options in (
-            ("light_mode", ["white", "colour"]),
-            ("hvac_work_mode", [_MODES[m] for m in self.device.modes]),
-            ("hvac_air_flow_power", list(self.device.fan.values)),
-        ):
-            if key in self.device.features:
-                allowed[key] = {"type": "ENUM", "enum_values": {"values": options}}
+        for key in sorted(self.device.features):
+            spec = FEATURES[key]
+            if spec.narrowing == "enum_subset" or key == "light_mode":
+                allowed[key] = {
+                    "type": "ENUM",
+                    "enum_values": {"values": list(self.device.options(key))},
+                }
+        for key, grid in self.device.limits:
+            if len(grid) == 2:
+                allowed[key] = {"type": "FLOAT", "float_values": {"min": grid[0], "max": grid[1]}}
+            else:
+                allowed[key] = {
+                    "type": "INTEGER",
+                    "integer_values": dict(
+                        zip(("min", "max", "step"), map(str, grid), strict=True)
+                    ),
+                }
         return {
             "category": self.device.category,
             "features": sorted(self.device.features),

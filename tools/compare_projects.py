@@ -8,10 +8,12 @@ from typing import Any
 
 from sberhome_mapper import HSV, Device, Feature, HVACMode
 from sberhome_mapper.codecs import C2CCodec, GatewayCodec, LightScale
+from sberhome_mapper.ha import HomeAssistantMapper
 
 GATEWAY = """
 import json
 from homeassistant.components.climate import HVACMode
+from custom_components.sberhome.sbermap.transform import covers,media_players,humidifiers,vacuums
 from custom_components.sberhome.sbermap.transform.climate_helpers import (
     build_climate_set_hvac_mode_command, climate_config_for
 )
@@ -27,6 +29,16 @@ print(json.dumps({
     "colour":light(128,(120,50))["light_colour"],
     "mode":build_climate_set_hvac_mode_command(
         device_id="test",hvac_mode=HVACMode.COOL,config=climate_config_for("hvac_ac"))[-1].to_dict(),
+    "commands":[
+        builder(device_id="test",**params)[0].to_dict() for builder, params in [
+            (covers.build_cover_position_command,{"position":65}),
+            (covers.build_cover_stop_command,{}),
+            (media_players.build_tv_volume_step_command,{"direction":"-"}),
+            (media_players.build_tv_volume_command,{"volume_level":0.458}),
+            (humidifiers.build_humidifier_set_humidity_command,{"humidity":50}),
+            (vacuums.build_vacuum_command,{"command":"return_to_base"}),
+        ]
+    ],
     "current":FEATURE_SPECS["current"].codec.to_ha(1250),
 }))
 """
@@ -36,6 +48,11 @@ import json
 from tests.hacs.test_devices_climate import ENTITY_DATA as ac_data,ClimateEntity,_make_ha_state as climate
 from tests.hacs.test_devices_light import ENTITY_DATA as lamp_data,LightEntity,_make_ha_state as light
 from custom_components.sber_mqtt_bridge.devices.utils.electrical import to_sber_energy_value
+from custom_components.sber_mqtt_bridge.devices.fan_speed_mixin import _percentage_to_sber_speed
+from custom_components.sber_mqtt_bridge.devices.sensor_temp import _to_mmhg
+from custom_components.sber_mqtt_bridge.devices.scenario_button import map_event_type
+from custom_components.sber_mqtt_bridge.devices.tv import _volume_converter
+from custom_components.sber_mqtt_bridge.devices.vacuum_cleaner import _SBER_CMD_TO_HA_SERVICE
 lamp=LightEntity(lamp_data)
 ac=ClimateEntity(ac_data)
 def state(entity,data):
@@ -48,6 +65,11 @@ print(json.dumps({
     "mode":state(ac,climate(state="cool"))["hvac_work_mode"],
     "temperature":[state(ac,climate(current_temperature=t))["temperature"]
                    for t in (24.5, 24.59, -3.27)],
+    "speeds":[_percentage_to_sber_speed(i) for i in range(1,101)],
+    "pressure":_to_mmhg(1013.25,{"unit_of_measurement":"hPa"}),
+    "presses":{x:map_event_type(x) for x in ("hold_release","double_press","long","single","triple_click")},
+    "volume":_volume_converter({"volume_level":0.458}),
+    "vacuum":_SBER_CMD_TO_HA_SERVICE,
     "current":to_sber_energy_value("current","1.25","A",category="socket"),
 }))
 """
@@ -115,7 +137,48 @@ def main() -> None:
         C2CCodec(Device.socket()).encode(reading)["value"]["integer_value"],
         str(bridge["current"]),
     )
-    print("OK: 510 brightness levels, HSV, cooling, temperature and current")
+    fan = HomeAssistantMapper(Device.for_category("hvac_fan"), fan_percentage=True)
+    check(
+        "Fan speed",
+        [fan.from_service("set_percentage", {"percentage": i})[0].value for i in range(1, 101)],
+        bridge["speeds"],
+    )
+    sensor = HomeAssistantMapper(Device.for_category("sensor_temp"))
+    check(
+        "Pressure",
+        sensor.read_entity("air_pressure", "1013.25", {"unit_of_measurement": "hPa"}),
+        Feature("air_pressure", bridge["pressure"]),
+    )
+    events = HomeAssistantMapper(Device.for_category("scenario_button"))
+    for name, value in bridge["presses"].items():
+        check(
+            name,
+            events.from_event("button_event", name),
+            Feature("button_event", value) if value else None,
+        )
+    vac = HomeAssistantMapper(Device.for_category("vacuum_cleaner"))
+    for key, service in bridge["vacuum"].items():
+        check(key, vac.to_services([Feature("vacuum_cleaner_command", key)])[0].service, service)
+    tv = HomeAssistantMapper(Device.for_category("tv"))
+    vol = tv.from_service("volume_set", {"volume_level": 0.458})[0]
+    check("TV volume", vol.value, bridge["volume"])
+    commands = [
+        ("curtain", Feature("open_percentage", 65)),
+        ("gate", Feature("open_set", "stop")),
+        ("tv", Feature("volume", "-")),
+        ("tv", vol),
+        ("hvac_humidifier", Feature("hvac_humidity_set", 50)),
+        ("vacuum_cleaner", Feature("vacuum_cleaner_command", "return_to_dock")),
+    ]
+    for (category, feature), packet in zip(commands, gw["commands"], strict=True):
+        check(
+            category,
+            GatewayCodec(Device.for_category(category)).encode_command([feature])[0],
+            packet,
+        )
+    print(
+        "OK: 510 brightness levels, HSV, cooling, temperature, current, 100 fan speeds, pressure, buttons, covers, TV, humidifier and vacuum"
+    )
 
 
 if __name__ == "__main__":
