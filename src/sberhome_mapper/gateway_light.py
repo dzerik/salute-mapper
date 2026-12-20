@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from math import ceil
 from typing import Any
 
+from .capabilities import Capability, DeviceProfile, Property
+
 type Bounds = tuple[int, int]
 type Colour = tuple[int, int, int]
+type LightUpdate = dict[str, bool | str | int | Colour]
 H_RANGE: Bounds = (0, 360)
 S_RANGE: Bounds = (0, 100)
 HA_BRIGHTNESS: Bounds = (1, 255)
@@ -34,6 +37,181 @@ class LightConfig:
     # Значения enum атрибута light_scene — встроенные сцены устройства.
     # Используются HA-слоем как effect_list для light-платформы.
     scene_options: tuple[str, ...] = ()
+
+    @classmethod
+    def from_attributes(
+        cls, attributes: Iterable[Any] | None, image_set_type: str | None = None
+    ) -> LightConfig:
+        """Read Gateway feature descriptors without importing the cloud client."""
+        ranges: dict[str, Bounds] = {}
+        options: dict[str, tuple[str, ...]] = {}
+        for attr in attributes or ():
+            if attr is None:
+                continue
+            key = attr.key
+            if key in ("light_brightness", "light_colour_temp"):
+                if attr.int_values and (limits := attr.int_values.range) is not None:
+                    ranges.setdefault(key, (int(limits.min), int(limits.max)))
+            elif key == "light_colour":
+                color = attr.color_values
+                if color and color.h and color.s and color.v:
+                    for channel, limits in zip("hsv", (color.h, color.s, color.v), strict=True):
+                        ranges.setdefault(channel, (int(limits.min), int(limits.max)))
+            elif key in ("light_mode", "light_scene") and attr.enum_values:
+                options.setdefault(key, tuple(attr.enum_values.values or ()))
+        defaults = cls()
+        return cls(
+            brightness_range=ranges.get("light_brightness", defaults.brightness_range),
+            color_temp_range=ranges.get("light_colour_temp", defaults.color_temp_range),
+            real_color_temp_range=kelvin_range(image_set_type),
+            color_h_range=ranges.get("h", defaults.color_h_range),
+            color_s_range=ranges.get("s", defaults.color_s_range),
+            color_v_range=ranges.get("v", defaults.color_v_range),
+            has_brightness="light_brightness" in ranges,
+            has_color_temp="light_colour_temp" in ranges,
+            has_colour="h" in ranges,
+            light_modes=options.get("light_mode", ()),
+            scene_options=options.get("light_scene", ()),
+        )
+
+    @property
+    def color_modes(self) -> tuple[str, ...]:
+        """Only offer standalone dimming when there is no colour mode."""
+        modes = []
+        if self.has_color_temp and (not self.light_modes or "white" in self.light_modes):
+            modes.append("color_temp")
+        if self.has_colour and (not self.light_modes or "colour" in self.light_modes):
+            modes.append("hs")
+        return tuple(modes) or (("brightness",) if self.has_brightness else ("onoff",))
+
+    def profile(
+        self,
+        state: Mapping[str, Any] | None = None,
+        *,
+        brightness: int | None = None,
+    ) -> DeviceProfile[LightUpdate]:
+        """Bind capabilities to the current colour and optional simultaneous dimming."""
+        current = state or {}
+        modes = self.color_modes
+        active = "hs" if current.get("light_mode") == "colour" else "color_temp"
+        props = [
+            Property("is_on", current.get("is_on")),
+            Property("color_mode", active if active in modes else modes[0], options=modes),
+        ]
+        controls: list[Capability[LightUpdate]] = [
+            Capability("on_off", lambda v: {"on_off": v} if isinstance(v, bool) else None)
+        ]
+
+        def update(**kwargs: Any) -> LightUpdate:
+            return light_command(self, is_on=True, current_state=current, **kwargs)
+
+        def set_hs(value: object) -> LightUpdate | None:
+            if not isinstance(value, (tuple, list)) or len(value) != 2:
+                return None
+            hue, saturation = value
+            if not all(type(v) in (float, int) for v in value):
+                return None
+            if not 0 <= hue <= 360 or not 0 <= saturation <= 100:
+                return None
+            return update(hs_color=(hue, saturation), brightness=brightness)
+
+        if "onoff" not in modes:
+            controls.append(
+                Capability("brightness", lambda v: update(brightness=v), limits=(1, 255, 1))
+            )
+            props.append(Property("brightness", current.get("brightness")))
+        if "hs" in modes:
+            controls.append(Capability("hs_color", set_hs))
+            props.append(Property("hs_color", current.get("hs_color")))
+        if "color_temp" in modes:
+            controls.append(
+                Capability(
+                    "color_temp_kelvin",
+                    lambda v: update(color_temp_kelvin=v, brightness=brightness),
+                    limits=(*self.real_color_temp_range, 1),
+                )
+            )
+            props.append(Property("color_temp_kelvin", current.get("color_temp_kelvin")))
+        if "white" in self.light_modes and "onoff" not in modes:
+            controls.append(Capability("white", lambda v: update(white=v), limits=(1, 255, 1)))
+        if "scene" in self.light_modes:
+            scene = current.get("reported_scene")
+            if current.get("reported_mode") != "scene" or scene not in self.scene_options:
+                scene = None
+            props.append(Property("effect", scene))
+            if self.scene_options:
+                controls.append(
+                    Capability(
+                        "effect",
+                        lambda v: {"light_mode": "scene", "light_scene": v, "on_off": True},
+                        options=self.scene_options,
+                    )
+                )
+        return DeviceProfile(tuple(controls), tuple(props))
+
+    def command(
+        self,
+        *,
+        is_on: bool,
+        brightness: int | None = None,
+        hs_color: tuple[float, float] | None = None,
+        color_temp_kelvin: int | None = None,
+        white: int | None = None,
+        effect: str | None = None,
+        current_state: Mapping[str, Any] | None = None,
+    ) -> LightUpdate:
+        """Plan one ordered update, checking the whole request before sending it."""
+        profile = self.profile(current_state, brightness=brightness)
+        if not is_on:
+            return {"on_off": False}
+        if effect and (scene := profile.action("effect", effect)):
+            return scene
+        if brightness == 0 and type(brightness) is int:
+            return {"on_off": False}
+        if brightness is not None and (type(brightness) is not int or not 1 <= brightness <= 255):
+            raise ValueError(f"Invalid light brightness {brightness!r}")
+        for key, value in (
+            ("hs_color", hs_color),
+            ("color_temp_kelvin", color_temp_kelvin),
+            ("white", white),
+            ("brightness", brightness),
+        ):
+            if value is not None:
+                plan = profile.action(key, value)
+                if plan is None:
+                    raise ValueError(f"Unsupported light command {key}={value!r}")
+                return plan
+        return {"on_off": True}
+
+
+@dataclass(frozen=True, slots=True)
+class Indicator:
+    """The account LED uses percent brightness and retains its colour when turned off."""
+
+    hue: int
+    saturation: int
+    percent: int
+
+    @property
+    def brightness(self) -> int:
+        """Convert percent to the HA brightness scale including zero."""
+        return min(255, max(0, ceil(self.percent * 255 / 100)))
+
+    def command(
+        self,
+        *,
+        is_on: bool,
+        hs_color: tuple[float, float] | None = None,
+        brightness: int | None = None,
+    ) -> Colour:
+        """Keep unchanged channels and restore full brightness when waking from zero."""
+        if not is_on:
+            return self.hue, self.saturation, 0
+        hue, sat = hs_color or (self.hue, self.saturation)
+        percent = self.percent or 100
+        if brightness is not None:
+            percent = min(100, max(1, ceil(brightness * 100 / 255)))
+        return int(hue), int(sat), percent
 
 
 def kelvin_range(image_set_type: str | None) -> tuple[int, int]:

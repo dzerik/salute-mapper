@@ -43,7 +43,7 @@ assert calls[0].data == {"preset_mode": "Boost"}
 
 ## Какие устройства поддержаны
 
-Версия 0.8.0 использует снимок из 29 категорий, 96 функций и 227 связей между ними. Кодеки преобразуют все связи из снимка с учётом допустимого направления. Категории Сбера и соответствующие домены HA перечислены ниже.
+Версия 0.9.0 использует снимок из 29 категорий, 96 функций и 227 связей между ними. Кодеки преобразуют все связи из снимка с учётом допустимого направления. Категории Сбера и соответствующие домены HA перечислены ниже.
 
 | Домен HA | Категории |
 |---|---|
@@ -193,6 +193,50 @@ assert radiator.action("target_temperature", 30) == (("hvac_temp_set", 30),)
 команд MQTT у `ClimateSnapshot` есть отдельный метод `legacy_action()`. В частности,
 он принимает 21,5 °C для термоголовки с шагом 0,5 °C. В модели Салюта и в отчётах
 температура уставки остаётся целой.
+
+### Освещение
+
+Профили работают с лампами и LED-лентами. В C2C `LightSnapshot.observe()` возвращает
+новый снимок. Передавайте следующие показания в этот снимок, чтобы сохранить последние
+известные цвет, яркость и диапазон при выключении. При первом запуске без показаний
+профиль пропускает неизвестную яркость. Для яркости модели используется шкала 100–900,
+для цветовой температуры 0–1000.
+
+```python
+from sberhome_mapper.c2c_light import LightSnapshot
+from sberhome_mapper.gateway_light import LightConfig
+
+lamp = LightSnapshot().observe(
+    is_on=True,
+    modes=("hs", "color_temp"),
+    brightness=128,
+    hs=(90, 50),
+    color_mode="hs",
+)
+profile = lamp.profile()
+assert profile.read()["light_brightness"] == 502
+assert profile.action("light_brightness", 100).data == {"brightness": 1}
+
+config = LightConfig(
+    has_brightness=True,
+    has_colour=True,
+    has_color_temp=True,
+    light_modes=("white", "colour", "scene"),
+    scene_options=("sunset", "candle"),
+)
+assert config.profile().choices["effect"] == ("sunset", "candle")
+assert config.command(is_on=True, effect="sunset") == {
+    "light_mode": "scene",
+    "light_scene": "sunset",
+    "on_off": True,
+}
+```
+
+В Gateway `LightConfig.from_attributes()` читает диапазоны и режимы из описаний атрибутов
+устройства. Если список режимов отсутствует, используются доступные диапазоны.
+`LightConfig.command()` проверяет параметры и учитывает текущее состояние. При изменении
+яркости в цветном режиме передайте `current_state` с полями `light_mode` и `hs_color`.
+Для общего LED-индикатора аккаунта применяется `Indicator` со шкалой 0–100.
 
 ## Единицы и точность
 

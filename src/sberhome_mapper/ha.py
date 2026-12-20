@@ -6,6 +6,7 @@ from typing import Any
 from .actions import ServiceCall as ServiceCall
 from .actions import linked_call, linked_feature, media_feature, primary_call, volume
 from .c2c_controls import VACUUM_STATUS, map_event_type
+from .c2c_light import COLOR_MODES
 from .enum_matcher import normalize_enum_token
 from .models import BASIC_MODES, HSV, Device, Feature, HVACMode, MappingError, number
 from .openings import opening_readings
@@ -167,7 +168,9 @@ class HomeAssistantMapper:
                 tilt="light_transmission_percentage" in keys,
             )
             out.extend(
-                Feature(p.key, p.value) for p in readings if p.key in keys and p.value is not None
+                Feature(p.key, p.value)
+                for p in readings
+                if p.key in keys and isinstance(p.value, (str, int, float))
             )
             return self.device.checked(out, command=False)
         elif domain == "vacuum" and "vacuum_cleaner_status" in keys:
@@ -448,9 +451,6 @@ class HomeAssistantMapper:
         return calls
 
 
-_COLOUR_MODES = {"hs", "xy", "rgb", "rgbw", "rgbww"}
-
-
 def _colour(hs: object, brightness: int) -> Feature:
     if not isinstance(hs, (list, tuple)) or len(hs) != 2:
         raise MappingError("Expected a hue/saturation pair")
@@ -463,7 +463,7 @@ def _read_light(device: Device, attrs: Mapping[str, Any]) -> list[Feature]:
     if brightness not in (0, None) and "light_brightness" in device.features:
         result.append(Feature("light_brightness", brightness))
     mode = attrs.get("color_mode")
-    if mode in _COLOUR_MODES and "light_colour" in device.features:
+    if mode in COLOR_MODES and "light_colour" in device.features:
         if attrs.get("hs_color") is not None and brightness:
             result.append(_colour(attrs["hs_color"], brightness))
             if "light_mode" in device.features:
@@ -487,7 +487,7 @@ def _light_command(
     if type(brightness) is int and brightness == 0:
         return [Feature("on_off", False)]
     result = [Feature("on_off", True)]
-    coloured = current.get("color_mode") in _COLOUR_MODES
+    coloured = current.get("color_mode") in COLOR_MODES
     if "color_temp_kelvin" in data:
         if "light_mode" in device.features:
             result.append(Feature("light_mode", "white"))

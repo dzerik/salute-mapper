@@ -5,6 +5,7 @@ from dataclasses import replace
 from math import ceil, floor
 from typing import Any
 
+from .c2c_light import light_features
 from .discovery import identify
 from .enum_matcher import invert_value_map, map_ha_values
 from .gateway_climate import normalize_mode
@@ -92,13 +93,7 @@ def select_ha(
     fan = FanModes()
     kelvin = (2700, 6500)
     if domain == "light":
-        colors = set(_strings(attrs, "supported_color_modes"))
-        if colors - {"onoff", "unknown"}:
-            keys.add("light_brightness")
-        if colors & {"hs", "xy", "rgb", "rgbw", "rgbww"}:
-            keys.update(("light_mode", "light_colour"))
-        if "color_temp" in colors:
-            keys.add("light_colour_temp")
+        keys.update(light_features(_strings(attrs, "supported_color_modes")))
         if "light_colour_temp" in keys:
             low_k = attrs.get("min_color_temp_kelvin")
             high_k = attrs.get("max_color_temp_kelvin")

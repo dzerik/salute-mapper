@@ -22,7 +22,7 @@ class Property:
     """A supported observation. A missing reading does not remove its declaration."""
 
     key: str
-    value: str | int | float | bool | None
+    value: str | int | float | bool | tuple[float, ...] | None
     options: tuple[str, ...] = ()
     retrievable: bool = True
     reportable: bool = True

@@ -197,6 +197,7 @@ def main() -> None:
             {
                 "categories.resolve_category",
                 "gateway_light.light_command",
+                "gateway_light.LightConfig.profile",
                 "gateway_state.merge_readings",
                 "gateway_state.primary_state",
                 "gateway_state.select_features",
@@ -220,6 +221,7 @@ def main() -> None:
             bridge["executed"],
             {
                 "c2c_light.ColorConverter.ha_to_sber_hsv",
+                "c2c_light.LightSnapshot.profile",
                 "c2c_light.LinearConverter.ha_to_sber",
                 "modes.work_state",
                 "c2c_climate.ClimateSnapshot.profile",
