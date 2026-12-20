@@ -5,66 +5,44 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Final
 
-CATEGORY_TO_HA_PLATFORMS: Final[dict[str, tuple[str, ...]]] = {
-    # NB: содержимое проверяется compliance-тестом
-    # tests/sbermap/spec/test_platform_table_compliance.py против реальных
-    # реестров CATEGORY_SPECS + FEATURE_SPECS (SOLID/DRY-аудит нашёл дрейф).
-    # При добавлении category-scoped FeatureSpec — обновить и эту таблицу.
-    # Lights
-    "light": ("light",),
-    "led_strip": ("light", "number", "switch"),  # + sleep_timer, switch_led
-    # Switches with measurement
-    "socket": ("switch", "sensor"),  # + child_lock (тоже SWITCH)
-    "relay": ("switch", "sensor"),
-    # Sensors
-    "sensor_temp": ("sensor", "select"),  # + sensitivity
-    "sensor_water_leak": ("binary_sensor",),
-    "sensor_door": ("binary_sensor", "select"),
-    "sensor_pir": ("binary_sensor", "select"),
-    "sensor_smoke": ("binary_sensor", "switch"),  # + alarm_mute
-    "sensor_gas": ("binary_sensor", "switch", "select"),
-    # Air quality sensor: co2/pm1/pm2.5/pm10/tvoc/hcho/temp/humidity as
-    # SENSOR + temp_unit_view (celsius/fahrenheit) as SELECT.
-    "sensor_air": ("sensor", "select"),
-    # Covers
-    "curtain": ("cover", "select"),  # + open_rate
-    "window_blind": ("cover", "select", "number"),
-    "gate": ("cover", "select"),
-    "valve": ("cover",),
-    # HVAC
-    "hvac_ac": ("climate", "switch", "number", "select"),
-    "hvac_heater": ("climate", "select"),
-    "hvac_radiator": ("climate",),
-    "hvac_boiler": ("climate", "select"),
-    "hvac_underfloor_heating": ("climate", "select"),
-    "hvac_fan": ("fan", "select"),  # + hvac_direction_set
-    "hvac_air_purifier": ("fan", "switch", "binary_sensor"),
-    "hvac_humidifier": (
-        "humidifier",
-        "sensor",
-        "binary_sensor",
-        "switch",  # hvac_night_mode / hvac_ionization
-    ),
-    # Appliances
-    "kettle": ("switch", "number", "sensor", "binary_sensor"),
-    "vacuum_cleaner": ("vacuum", "select", "switch"),  # + child_lock
-    "tv": ("media_player",),
-    # Misc
-    "scenario_button": ("event",),
-    "intercom": ("binary_sensor", "button"),
-    "hub": ("binary_sensor",),
-    # Sber-owned колонки/портал (SberBoom Home/Mini, SberPortal). Через
-    # Gateway REST доступны только hub/diag-атрибуты — media-control
-    # для своих колонок идёт через VPS и не наш scope. Здесь делаем
-    # минимум: онлайн/Zigbee/Matter readiness + LED-индикатор как light.
-    "sber_stereo_pair": ("sensor", "binary_sensor"),
-    "sber_speaker": (
-        "binary_sensor",
-        "light",
-        "select",
-        "sensor",
-    ),
+from .gateway_registry import CATEGORIES, FEATURES
+
+# These platforms do not correspond to a single Gateway attribute. The indicator
+# has its own API and pair connectivity is created only for a confirmed topology.
+_ADDITIONAL: Final = {"sber_speaker": ("light",), "sber_stereo_pair": ("binary_sensor",)}
+
+# Keep the historical tuple order where it differs from the registry. This is
+# ordering only. Removing a feature must also remove its last platform.
+_ORDER: Final = {
+    "led_strip": ("number",),
+    "kettle": ("number", "sensor"),
+    "hvac_ac": ("switch", "number"),
+    "hvac_humidifier": ("sensor", "binary_sensor"),
+    "vacuum_cleaner": ("select",),
+    "sber_speaker": ("light", "select"),
 }
+
+
+def _platforms(category: str) -> tuple[str, ...]:
+    """Collect category-specific platforms, excluding universal diagnostics."""
+    rule = CATEGORIES[category]
+    extras = dict.fromkeys(
+        spec.platform
+        for spec in FEATURES.values()
+        if spec.platform and spec.categories and category in spec.categories
+    )
+    extras.update(dict.fromkeys(_ADDITIONAL.get(category, ())))
+    extras.pop(rule.primary_platform, None)
+    first = (p for p in _ORDER.get(category, ()) if p in extras)
+    return tuple(dict.fromkeys((rule.primary_platform, *first, *extras)))
+
+
+CATEGORY_TO_HA_PLATFORMS: Final = {category: _platforms(category) for category in CATEGORIES}
+HA_PLATFORM_TO_CATEGORIES: Final = {
+    platform: frozenset(cat for cat, names in CATEGORY_TO_HA_PLATFORMS.items() if platform in names)
+    for platform in dict.fromkeys(p for names in CATEGORY_TO_HA_PLATFORMS.values() for p in names)
+}
+
 
 FEATURE_TO_HA_ATTRIBUTE: Final[dict[str, str]] = {
     # Light

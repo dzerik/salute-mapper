@@ -10,6 +10,7 @@ from .discovery import EPOCH_PREFIXES
 from .gateway_climate import climate_config_for
 from .gateway_openings import cover_state as cover_state
 from .gateway_openings import gateway_opening_profile
+from .gateway_profiles import primary_profile
 from .gateway_registry import ATTRIBUTES, CATEGORIES, FEATURES, applies
 
 
@@ -83,18 +84,6 @@ def merge_readings(
     return values, assumed
 
 
-_VACUUM = {
-    "cleaning": "cleaning",
-    "running": "cleaning",
-    "paused": "paused",
-    "returning": "returning",
-    "docked": "docked",
-    "charging": "docked",
-    "idle": "idle",
-    "error": "error",
-}
-
-
 @dataclass(frozen=True, slots=True)
 class PrimaryState:
     """State and attributes before assigning entity identifiers and HA enums."""
@@ -110,11 +99,11 @@ def primary_state(
     consumed: frozenset[str] = frozenset(),
     *,
     category: str = "",
+    power_assumed: bool = False,
 ) -> PrimaryState | None:
     """Project values onto the primary entity of a Gateway category."""
     power = values.get("on_off")
     state = "on" if power else "off"
-    speed = values.get("hvac_air_flow_power")
     if platform in ("switch", "light"):
         return PrimaryState(state)
     if platform == "climate":
@@ -141,37 +130,25 @@ def primary_state(
         return PrimaryState(
             readings["open_state"], {"current_position": position} if position is not None else {}
         )
-    if platform == "fan":
-        return PrimaryState(state, {"preset_mode": speed})
-    if platform == "humidifier":
-        return PrimaryState(
-            state,
-            {
-                "humidity": values.get("hvac_humidity_set"),
-                "current_humidity": values.get("humidity"),
-                "mode": speed,
-            },
+    if platform in ("fan", "humidifier", "media_player", "vacuum"):
+        defaults = {
+            "fan": "hvac_fan",
+            "humidifier": "hvac_humidifier",
+            "media_player": "tv",
+            "vacuum": "vacuum_cleaner",
+        }
+        controls = primary_profile(
+            category or defaults[platform], values, power_assumed=power_assumed
         )
-    if platform == "media_player":
-        known = isinstance(power, bool)
-        return PrimaryState(
-            state if known else None,
-            {
-                "assumed_state": not known,
-                "source": values.get("source"),
-                "volume_level": ATTRIBUTES["volume_int"].codec.to_ha(values.get("volume_int")),
-                "is_volume_muted": values.get("mute"),
-            },
-        )
-    if platform == "vacuum":
-        status = values.get("vacuum_cleaner_status")
-        battery = values.get("battery_percentage")
-        return PrimaryState(
-            _VACUUM.get(str(status), "idle") if status else None,
-            {"battery_level": int(battery) if battery is not None else None},
-        )
+        attrs = {p.key: p.value for p in controls.properties}
+        if platform == "vacuum":
+            return PrimaryState(attrs.pop("activity"), attrs)
+        is_on = attrs.pop("on_off")
+        return PrimaryState(("on" if is_on else "off") if is_on is not None else None, attrs)
     if platform == "binary_sensor":
-        key = next(iter(consumed - {"on_off"}), "online")
+        if category and (observed := primary_profile(category, values).properties):
+            return PrimaryState("on" if observed[0].value else "off", state_key=observed[0].key)
+        key = min(consumed - {"on_off"}, default="online")
         return PrimaryState("on" if values.get(key) else "off", state_key=key)
     return None
 

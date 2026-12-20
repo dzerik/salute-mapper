@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .capabilities import Capability, DeviceProfile, Property
+from .records import integer_value, reported_value
 
 type CoverAction = tuple[str, int | str]
 
@@ -21,6 +22,12 @@ _COVER = {
 def cover_state(value: object) -> str:
     """Translate the two spellings returned by Gateway for each cover endpoint."""
     return _COVER.get(str(value), "closed")
+
+
+def cover_state_from_device(device: object) -> tuple[str, int | None]:
+    """Read the actual position, ignoring unconfirmed commands."""
+    state = cover_state(reported_value(device, "open_state"))
+    return state, integer_value(reported_value(device, "open_percentage"))
 
 
 def gateway_opening_profile(

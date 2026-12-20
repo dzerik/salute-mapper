@@ -4,11 +4,13 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any
 
 from .categories import IMAGE_TYPE_MAP
 from .products import PRODUCTS as _PRODUCTS
 from .products import product_name
+from .records import field as _get
+from .records import stereo_source as _stereo_source
+from .records import text as _text
 from .spec import CATEGORIES
 
 
@@ -66,21 +68,6 @@ _ALIASES = {
 EPOCH_PREFIXES = ("1970-01-01", "0001-01-01")
 
 
-def _get(record: object, key: str) -> Any:
-    if isinstance(record, Mapping):
-        value = record.get(key, record.get(key.encode()))
-        return value.decode("utf8", errors="replace") if isinstance(value, bytes) else value
-    return getattr(record, key, None)
-
-
-def _text(record: object, *names: str) -> str | None:
-    for name in names:
-        value = _get(record, name)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return None
-
-
 def _family(value: str | None) -> str | None:
     if not value:
         return None
@@ -129,22 +116,6 @@ def _uninitialized(device: object) -> frozenset[str]:
         for item in records
         if (k := _text(item, "key")) and (_text(item, "last_sync") or "").startswith(EPOCH_PREFIXES)
     )
-
-
-def _stereo_source(device: object) -> str | None:
-    model = _text(_get(device, "device_info"), "model")
-    image = _text(device, "image_set_type")
-    categories = _get(device, "full_categories")
-    slug = _text(device, "primary_category_slug")
-    if not slug and isinstance(categories, (list, tuple)) and categories:
-        slug = _text(categories[0], "slug")
-    if slug not in (None, "default", "stereopair") or (
-        image and not image.startswith("dt_stereopair_")
-    ):
-        return None
-    if model:
-        return "device_info.model" if model == "stereopair" else None
-    return "image_set_type" if image else None
 
 
 def _identify(device: object, staros: object, mdns: object, issues: list[str]) -> Identity:

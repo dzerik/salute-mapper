@@ -42,6 +42,26 @@ from custom_components.sberhome.sbermap.transform.lights import LightConfig,buil
 """
     + TRACE
     + """
+from custom_components.sberhome.aiosber.service.stereo import index_pairs
+from custom_components.sberhome.sbermap.transform.lights import light_config_from_dto,light_state_from_dto
+from custom_components.sberhome.sbermap.transform.climate_helpers import climate_state_from_dto
+
+devices={"P":DeviceDto.from_dict({"id":"P","image_set_type":"dt_stereopair_x"})}
+for side in ("left","right"):
+    devices[side]=DeviceDto.from_dict({
+        "id":side,"parent_id":"P","image_set_type":"dt_boom_r2_s","serial_number":side,
+        "reported_state":[{"key":"position","type":"ENUM","enum_value":side}]
+    })
+pair=index_pairs(devices,dict.fromkeys(devices,"home"))["P"]
+assert pair.status=="confirmed"
+assert map_device_to_entities(devices["P"],pair=pair)[0].unique_id==f"stereo_{pair.pair_id}_topology"
+dto=DeviceDto.from_dict({
+    "id":"read","desired_state":[{"key":"on_off","type":"BOOL","bool_value":True}],
+    "reported_state":[{"key":"open_percentage","type":"INTEGER","integer_value":"42"}]
+})
+assert covers.cover_state_from_dto(dto).current_position==42
+assert light_state_from_dto(dto,light_config_from_dto(dto))["is_on"]
+assert climate_state_from_dto(dto,climate_config_for("hvac_ac")).is_on
 resolve_category("cat_ledstrip_m")
 screen=SettingScreenDto.from_dict({"settings":[{"id":"night","type":"TOGGLE","enabled":True}]})
 setting,=map_settings_screen_to_entities(screen,"sberboom-r2","probe")
@@ -202,6 +222,15 @@ def main() -> None:
                 "gateway_state.primary_state",
                 "gateway_state.select_features",
                 "gateway_registry.applies",
+                "gateway_entities.map_device_to_entities",
+                "gateway_entities.resolve_device_category",
+                "gateway_profiles.primary_profile",
+                "gateway_profiles.feature_profile",
+                "records.stereo_source",
+                "records.index_pairs",
+                "gateway_openings.cover_state_from_device",
+                "gateway_light.light_state_from_device",
+                "gateway_climate.ClimateConfig.read_device",
                 "gateway_openings.gateway_opening_profile",
                 "capabilities.DeviceProfile.action",
                 "staros.map_settings_screen_to_entities",

@@ -8,6 +8,7 @@ from math import ceil
 from typing import Any
 
 from .capabilities import Capability, DeviceProfile, Property
+from .records import desired_attribute, field, integer_value, reported_value
 
 type Bounds = tuple[int, int]
 type Colour = tuple[int, int, int]
@@ -15,6 +16,12 @@ type LightUpdate = dict[str, bool | str | int | Colour]
 H_RANGE: Bounds = (0, 360)
 S_RANGE: Bounds = (0, 100)
 HA_BRIGHTNESS: Bounds = (1, 255)
+
+
+def _bounds(limits: object) -> Bounds | None:
+    low = integer_value(field(limits, "min"))
+    high = integer_value(field(limits, "max"))
+    return (low, high) if low is not None and high is not None else None
 
 
 @dataclass(slots=True, frozen=True)
@@ -48,17 +55,18 @@ class LightConfig:
         for attr in attributes or ():
             if attr is None:
                 continue
-            key = attr.key
+            key = field(attr, "key")
             if key in ("light_brightness", "light_colour_temp"):
-                if attr.int_values and (limits := attr.int_values.range) is not None:
-                    ranges.setdefault(key, (int(limits.min), int(limits.max)))
+                if bounds := _bounds(field(field(attr, "int_values"), "range")):
+                    ranges.setdefault(key, bounds)
             elif key == "light_colour":
-                color = attr.color_values
-                if color and color.h and color.s and color.v:
-                    for channel, limits in zip("hsv", (color.h, color.s, color.v), strict=True):
-                        ranges.setdefault(channel, (int(limits.min), int(limits.max)))
-            elif key in ("light_mode", "light_scene") and attr.enum_values:
-                options.setdefault(key, tuple(attr.enum_values.values or ()))
+                color = field(attr, "color_values")
+                channels = {k: b for k in "hsv" if (b := _bounds(field(color, k)))}
+                if len(channels) == 3:
+                    for channel, pair in channels.items():
+                        ranges.setdefault(channel, pair)
+            elif key in ("light_mode", "light_scene") and (enum := field(attr, "enum_values")):
+                options.setdefault(key, tuple(field(enum, "values") or ()))
         defaults = cls()
         return cls(
             brightness_range=ranges.get("light_brightness", defaults.brightness_range),
@@ -272,6 +280,62 @@ def light_state(
     return dict(
         is_on=is_on, brightness=decoded, hs_color=hs, color_temp_kelvin=kelvin, light_mode=mode
     )
+
+
+def light_config_from_device(dto: object) -> LightConfig:
+    """Read both raw Gateway metadata and typed device attributes."""
+    return LightConfig.from_attributes(field(dto, "attributes"), field(dto, "image_set_type"))
+
+
+def _desired_int(dto: object, key: str) -> int | None:
+    # Some lamps send type=STRING with an empty string but a valid integer (issue #10).
+    return integer_value(field(desired_attribute(dto, key), "integer_value"))
+
+
+def _desired_enum(dto: object, key: str) -> str | None:
+    attr = desired_attribute(dto, key)
+    return field(attr, "enum_value") or field(attr, "string_value") or None
+
+
+def _desired_bool(dto: object, key: str) -> bool | None:
+    value = field(desired_attribute(dto, key), "bool_value")
+    return value if isinstance(value, bool) else None
+
+
+def _desired_color(dto: object, key: str) -> Any:
+    return field(desired_attribute(dto, key), "color_value")
+
+
+def _colour_channels(colour: object) -> Colour | None:
+    if colour is None:
+        return None
+    h, s, v = (
+        integer_value(
+            field(colour, short) if field(colour, short) is not None else field(colour, long)
+        )
+        for short, long in zip("hsv", ("hue", "saturation", "brightness"), strict=True)
+    )
+    return (h, s, v) if h is not None and s is not None and v is not None else None
+
+
+def light_state_from_device(dto: object, config: LightConfig) -> dict[str, Any]:
+    """Use desired levels and colour but require a reported mode for the active scene."""
+    state = light_state(
+        config,
+        is_on=_desired_bool(dto, "on_off"),
+        mode=_desired_enum(dto, "light_mode"),
+        brightness=_desired_int(dto, "light_brightness"),
+        colour=_colour_channels(_desired_color(dto, "light_colour")),
+        temperature=_desired_int(dto, "light_colour_temp"),
+    )
+    profile = config.profile(
+        {
+            **state,
+            "reported_mode": reported_value(dto, "light_mode"),
+            "reported_scene": reported_value(dto, "light_scene"),
+        }
+    )
+    return {**state, **profile.read()}
 
 
 def light_command(

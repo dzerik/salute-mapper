@@ -14,6 +14,7 @@ TARGETS = {
             "products",
             "categories",
             "discovery",
+            "records",
             "gateway_light",
             "gateway_values",
             "gateway_climate",
@@ -23,6 +24,8 @@ TARGETS = {
             "gateway_commands",
             "gateway_registry",
             "gateway_state",
+            "gateway_profiles",
+            "gateway_entities",
             "staros",
         ),
     ),
@@ -60,12 +63,16 @@ def render(module: str) -> str:
         "modes",
         "ranges",
         "gateway_registry",
+        "gateway_profiles",
+        "gateway_state",
         "gateway_openings",
         "capabilities",
         "c2c_controls",
         "discovery",
     ):
         body = body.replace(f"from .{dependency} import", f"from ._mapper_{dependency} import")
+    # The standalone cloud client must never reach outside its own package.
+    body = body.replace("from .records import", "from .aiosber.service._mapper_records import")
     if module == "discovery":
         categories = "\n".join(f'        "{name}",' for name in sorted(CATEGORIES))
         body = body.replace(
@@ -102,7 +109,10 @@ def main() -> None:
         dest = root / "custom_components" / domain
         if not (dest / "manifest.json").is_file():
             parser.error(f"Missing integration: {dest}")
-        files = {dest / f"_mapper_{module}.py": render(module) for module in modules}
+        files = {}
+        for module in modules:
+            directory = dest / "aiosber" / "service" if module == "records" else dest
+            files[directory / f"_mapper_{module}.py"] = render(module)
         if name == "bridge":
             for tool in ("codegen.py", "fetch_sber_schemas.py"):
                 files[root / "tools" / tool] = render_tool(tool)

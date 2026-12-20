@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .capabilities import Capability, DeviceProfile, Property
+from .records import desired_value, reported_value
 
 type ClimatePlan = tuple[tuple[str, bool | int | str], ...]
 
@@ -26,6 +27,15 @@ class ClimateConfig:
     target_temp_key: str = "hvac_temp_set"
     fan_mode_key: str = "hvac_air_flow_power"
     hvac_modes_key: str = "hvac_work_mode"
+
+    def read_device(self, device: object) -> dict[str, Any]:
+        """Resolve the setpoints and mode from desired state, the thermometer from reports."""
+        values = {
+            key: desired_value(device, key)
+            for key in ("on_off", self.target_temp_key, self.fan_mode_key, self.hvac_modes_key)
+        }
+        values[self.current_temp_key] = reported_value(device, self.current_temp_key)
+        return self.profile(values).read()
 
     def profile(self, values: Mapping[str, Any] | None = None) -> DeviceProfile[ClimatePlan]:
         """Resolve the same controls for discovery, current state and Gateway writes."""

@@ -66,10 +66,10 @@ class FeatureRule:
 
 
 @dataclass(frozen=True, slots=True)
-class CategoryRule:
+class CategoryRule[P: str = str]:
     """Settings for a primary entity, independent of HA class imports."""
 
-    primary_platform: str
+    primary_platform: P
     consumed_features: frozenset[str] = frozenset()
     device_class: str | None = None
     attribute_keys: tuple[str, ...] = ()
@@ -1042,7 +1042,10 @@ CATEGORIES: dict[str, CategoryRule] = {
         "binary_sensor", consumed_features=frozenset({"doorcontact_state"}), device_class="door"
     ),
     "sensor_pir": CategoryRule(
-        "binary_sensor", consumed_features=frozenset({"motion_state", "pir"}), device_class="motion"
+        "binary_sensor",
+        consumed_features=frozenset({"motion_state", "pir"}),
+        device_class="motion",
+        attribute_keys=("pir", "motion_state"),
     ),
     "sensor_smoke": CategoryRule(
         "binary_sensor", consumed_features=frozenset({"smoke_state"}), device_class="smoke"
