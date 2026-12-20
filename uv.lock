@@ -408,8 +408,8 @@ wheels = [
 ]
 
 [[package]]
-name = "sberhome-mapper"
-version = "0.10.1"
+name = "salute-mapper"
+version = "1.0.0"
 source = { editable = "." }
 
 [package.dev-dependencies]

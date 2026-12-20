@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from sberhome_mapper.discovery import discover, identify
+from salute_mapper.discovery import discover, identify
 
 
 def test_unique_serial_joins_three_sources():
@@ -92,7 +92,7 @@ def test_no_bad_merge():
 
 
 def test_standalone_staros_and_no_matching_on_friendly_name():
-    from sberhome_mapper.discovery import identify_mdns, identify_staros
+    from salute_mapper.discovery import identify_mdns, identify_staros
 
     assert identify_staros({"product": "sberboom-r2", "name": "TV"}).model == "SberBoom Home"
     assert identify_mdns({b"type": b"sberboom-r2", b"name": b"SberBox"}).kind == "speaker"

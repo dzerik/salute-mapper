@@ -1,8 +1,8 @@
 import pytest
 
-from sberhome_mapper import HSV, Device, Feature, HVACMode, MappingError
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec
-from sberhome_mapper.ha import HomeAssistantMapper, ServiceCall
+from salute_mapper import HSV, Device, Feature, HVACMode, MappingError
+from salute_mapper.codecs import C2CCodec, GatewayCodec
+from salute_mapper.ha import HomeAssistantMapper, ServiceCall
 
 
 def test_ac_read_query_and_command_keep_supported_modes():

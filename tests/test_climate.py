@@ -1,7 +1,7 @@
 import pytest
 
-from sberhome_mapper import Device, Feature, HVACMode, MappingError
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec
+from salute_mapper import Device, Feature, HVACMode, MappingError
+from salute_mapper.codecs import C2CCodec, GatewayCodec
 
 
 def test_climate_has_two_dialects_for_the_same_reading():
@@ -49,7 +49,7 @@ def test_c2c_climate_truncates_fractional_tenths_like_the_bridge(temperature, ex
 
 
 def test_boiler_uses_its_own_documented_temperature_range():
-    from sberhome_mapper.ha import HomeAssistantMapper
+    from salute_mapper.ha import HomeAssistantMapper
 
     attrs = {"temperature": 60, "min_temp": 25, "max_temp": 80, "target_temp_step": 5}
     device = HomeAssistantMapper.from_ha("climate", attrs, category="hvac_boiler").device
@@ -71,7 +71,7 @@ def test_boiler_uses_its_own_documented_temperature_range():
 
 
 def test_documented_bounds_respect_category_and_integer_grid():
-    from sberhome_mapper.ranges import clamp_to_bounds, documented_integer_bounds, narrowed_bounds
+    from salute_mapper.ranges import clamp_to_bounds, documented_integer_bounds, narrowed_bounds
 
     key = "hvac_temp_set"
     assert narrowed_bounds("hvac_ac", key, 20, 85) == (20, 50)

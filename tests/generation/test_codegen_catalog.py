@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from sberhome_mapper import _generated as gen
+from salute_mapper import _generated as gen
 from tools import codegen
 
 

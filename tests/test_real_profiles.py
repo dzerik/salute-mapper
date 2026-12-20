@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from sberhome_mapper import Feature, MappingError
-from sberhome_mapper.codecs import GatewayCodec
-from sberhome_mapper.discovery import discover, identify
+from salute_mapper import Feature, MappingError
+from salute_mapper.codecs import GatewayCodec
+from salute_mapper.discovery import discover, identify
 
 
 def test_aura_product_name_and_capability_evidence():

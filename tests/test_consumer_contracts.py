@@ -2,10 +2,10 @@
 
 import pytest
 
-from sberhome_mapper import FanModes
-from sberhome_mapper.categories import CATEGORY_TO_HA_PLATFORMS, resolve_category
-from sberhome_mapper.gateway_light import LightConfig, light_command, light_state
-from sberhome_mapper.modes import percentage_to_speed
+from salute_mapper import FanModes
+from salute_mapper.categories import CATEGORY_TO_HA_PLATFORMS, resolve_category
+from salute_mapper.gateway_light import LightConfig, light_command, light_state
+from salute_mapper.modes import percentage_to_speed
 
 
 def test_gateway_resolution_order():
@@ -64,7 +64,7 @@ def test_comparison_detects_a_bypassed_mapper():
 def test_generated_catalog_detects_an_omitted_table():
     import json
 
-    from sberhome_mapper import _generated
+    from salute_mapper import _generated
     from tools.compare_projects import check_catalog
 
     catalog = json.loads(

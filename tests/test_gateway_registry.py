@@ -1,8 +1,8 @@
 """Compatibility contracts shared by the Gateway API and the HA entity registry."""
 
-from sberhome_mapper import gateway_registry as registry
-from sberhome_mapper.categories import CATEGORY_TO_HA_PLATFORMS
-from sberhome_mapper.gateway_state import cover_state, primary_state, select_features
+from salute_mapper import gateway_registry as registry
+from salute_mapper.categories import CATEGORY_TO_HA_PLATFORMS
+from salute_mapper.gateway_state import cover_state, primary_state, select_features
 
 
 def test_registry_covers_both_legacy_and_gateway_only_keys():
@@ -47,7 +47,7 @@ def test_gateway_cover_settings_and_vacuum_aliases():
 
 
 def test_commands_are_usable_without_home_assistant():
-    from sberhome_mapper.gateway_commands import GatewayCommands
+    from salute_mapper.gateway_commands import GatewayCommands
 
     commands = GatewayCommands(
         boolean=lambda key, value: (key, value),
@@ -66,8 +66,8 @@ def test_commands_are_usable_without_home_assistant():
 
 
 def test_gateway_uses_declared_wire_types_and_preserves_command_order():
-    from sberhome_mapper.gateway_climate import ClimateConfig
-    from sberhome_mapper.gateway_commands import GatewayCommands
+    from salute_mapper.gateway_climate import ClimateConfig
+    from salute_mapper.gateway_commands import GatewayCommands
 
     commands = GatewayCommands(
         boolean=lambda key, value: (key, "BOOL", value),

@@ -76,7 +76,7 @@ BRIDGE = ROOT / "custom_components" / "sber_mqtt_bridge"
 BRIDGE_BUILD = BRIDGE.is_dir()
 SNAPSHOTS = ROOT / "tests/hacs/__snapshots__" if BRIDGE_BUILD else ROOT / "schemas"
 SPEC_FILE = SNAPSHOTS / "sber_full_spec.json"
-OUTPUT_DIR = (BRIDGE if BRIDGE_BUILD else ROOT / "src/sberhome_mapper") / "_generated"
+OUTPUT_DIR = (BRIDGE if BRIDGE_BUILD else ROOT / "src/salute_mapper") / "_generated"
 
 VALID_TYPES = frozenset({"BOOL", "INTEGER", "FLOAT", "STRING", "ENUM", "COLOUR"})
 

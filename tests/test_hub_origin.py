@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from sberhome_mapper.origin import ExportIndex, HubDevice, Origin
+from salute_mapper.origin import ExportIndex, HubDevice, Origin
 
 HUB = HubDevice("hub", "hub", "HA-SberBridge", "VHub", external_id="scope::root")
 BULB = HubDevice("a", "light", "Vendor", "L", "Lamp", "hub", "scope::a")

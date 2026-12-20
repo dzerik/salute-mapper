@@ -2,8 +2,8 @@
 
 import pytest
 
-from sberhome_mapper import Feature
-from sberhome_mapper.c2c_controls import (
+from salute_mapper import Feature
+from salute_mapper.c2c_controls import (
     COVER_SERVICES,
     VACUUM_COMMANDS,
     VACUUM_STATUS,
@@ -11,9 +11,9 @@ from sberhome_mapper.c2c_controls import (
     map_event_type,
     volume_percent,
 )
-from sberhome_mapper.c2c_measurements import to_mmhg
-from sberhome_mapper.enum_matcher import invert_value_map, map_ha_values
-from sberhome_mapper.ha import HomeAssistantMapper
+from salute_mapper.c2c_measurements import to_mmhg
+from salute_mapper.enum_matcher import invert_value_map, map_ha_values
+from salute_mapper.ha import HomeAssistantMapper
 
 
 def test_actions_match_the_actual_device_domain():

@@ -22,7 +22,7 @@ def test_regenerate_and_check_also_cover_runtime_file(tmp_path: Path, monkeypatc
     catalog = folder.parent / "catalog.json"
     assert (
         catalog.read_bytes()
-        == (codegen.SPEC_FILE.parents[1] / "src" / "sberhome_mapper" / "catalog.json").read_bytes()
+        == (codegen.SPEC_FILE.parents[1] / "src" / "salute_mapper" / "catalog.json").read_bytes()
     )
     catalog.write_text("{}\n")
     assert codegen.main(["--check"]) == 1

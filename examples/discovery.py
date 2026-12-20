@@ -1,9 +1,9 @@
 """Run offline on synthetic Gateway, StarOS, mDNS and Home Assistant records."""
 
-from sberhome_mapper import Feature
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec
-from sberhome_mapper.discovery import discover
-from sberhome_mapper.ha import HomeAssistantMapper
+from salute_mapper import Feature
+from salute_mapper.codecs import C2CCodec, GatewayCodec
+from salute_mapper.discovery import discover
+from salute_mapper.ha import HomeAssistantMapper
 
 speakers = discover(
     [

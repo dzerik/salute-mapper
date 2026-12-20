@@ -2,9 +2,9 @@
 
 import pytest
 
-from sberhome_mapper.c2c_climate import ClimateSnapshot, Setpoint
-from sberhome_mapper.capabilities import ServiceCall
-from sberhome_mapper.gateway_climate import ClimateConfig, climate_config_for
+from salute_mapper.c2c_climate import ClimateSnapshot, Setpoint
+from salute_mapper.capabilities import ServiceCall
+from salute_mapper.gateway_climate import ClimateConfig, climate_config_for
 
 
 def test_every_offered_mode_resolves_and_recovers_native_spelling():

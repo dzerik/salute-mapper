@@ -1,8 +1,8 @@
 import pytest
 
-from sberhome_mapper import CATEGORIES, FEATURES, Device, Feature, MappingError
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec
-from sberhome_mapper.ha import HomeAssistantMapper, ServiceCall
+from salute_mapper import CATEGORIES, FEATURES, Device, Feature, MappingError
+from salute_mapper.codecs import C2CCodec, GatewayCodec
+from salute_mapper.ha import HomeAssistantMapper, ServiceCall
 
 
 def mapper(category, **kw):

@@ -1,7 +1,7 @@
 import pytest
 
-from sberhome_mapper import CATEGORIES, FEATURES, HSV, Device, Feature, HVACMode, MappingError
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec
+from salute_mapper import CATEGORIES, FEATURES, HSV, Device, Feature, HVACMode, MappingError
+from salute_mapper.codecs import C2CCodec, GatewayCodec
 
 
 def test_curtain_selects_command_or_percent():

@@ -2,11 +2,11 @@
 
 import pytest
 
-from sberhome_mapper.gateway_commands import GatewayCommands
-from sberhome_mapper.gateway_entities import map_device_to_entities, resolve_device_category
-from sberhome_mapper.gateway_profiles import feature_profile, primary_profile
-from sberhome_mapper.gateway_registry import CATEGORIES, FEATURES
-from sberhome_mapper.records import Pair, index_pairs
+from salute_mapper.gateway_commands import GatewayCommands
+from salute_mapper.gateway_entities import map_device_to_entities, resolve_device_category
+from salute_mapper.gateway_profiles import feature_profile, primary_profile
+from salute_mapper.gateway_registry import CATEGORIES, FEATURES
+from salute_mapper.records import Pair, index_pairs
 
 
 def speaker(uid, position):
@@ -209,7 +209,7 @@ def test_primary_capabilities_are_limited_to_the_selected_class():
 
 
 def test_standalone_light_reads_raw_ranges_hsv_and_firmware_mismatches():
-    from sberhome_mapper.gateway_light import light_config_from_device, light_state_from_device
+    from salute_mapper.gateway_light import light_config_from_device, light_state_from_device
 
     raw = {
         "attributes": [
@@ -249,8 +249,8 @@ def test_standalone_light_reads_raw_ranges_hsv_and_firmware_mismatches():
 
 
 def test_pure_snapshot_sources_follow_the_device_contract():
-    from sberhome_mapper.gateway_climate import climate_config_for
-    from sberhome_mapper.gateway_openings import cover_state_from_device
+    from salute_mapper.gateway_climate import climate_config_for
+    from salute_mapper.gateway_openings import cover_state_from_device
 
     device = {
         "reported_state": [
@@ -306,7 +306,7 @@ def test_typed_builders_never_inherit_an_unrelated_platform_action():
 
 @pytest.mark.parametrize("category", CATEGORIES)
 def test_full_device_projects_every_applicable_feature_once(category):
-    from sberhome_mapper.categories import CATEGORY_TO_HA_PLATFORMS, HA_PLATFORM_TO_CATEGORIES
+    from salute_mapper.categories import CATEGORY_TO_HA_PLATFORMS, HA_PLATFORM_TO_CATEGORIES
 
     rule = CATEGORIES[category]
     platforms = CATEGORY_TO_HA_PLATFORMS[category]

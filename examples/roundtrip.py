@@ -1,8 +1,8 @@
 """Синтетические данные. Сетевые запросы и вызовы сервисов не выполняются."""
 
-from sberhome_mapper import Device, Feature
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec
-from sberhome_mapper.ha import HomeAssistantMapper
+from salute_mapper import Device, Feature
+from salute_mapper.codecs import C2CCodec, GatewayCodec
+from salute_mapper.ha import HomeAssistantMapper
 
 
 def main() -> None:

@@ -2,10 +2,10 @@
 
 import pytest
 
-from sberhome_mapper import Feature, MappingError
-from sberhome_mapper.codecs import C2CCodec
-from sberhome_mapper.ha import HomeAssistantMapper, ServiceCall
-from sberhome_mapper.openings import opening_profile
+from salute_mapper import Feature, MappingError
+from salute_mapper.codecs import C2CCodec
+from salute_mapper.ha import HomeAssistantMapper, ServiceCall
+from salute_mapper.openings import opening_profile
 
 
 @pytest.mark.parametrize(
@@ -91,7 +91,7 @@ def test_position_only_and_sensor_only_controls():
 
 
 def test_gateway_binary_contract_preserves_readings_and_restricts_commands():
-    from sberhome_mapper.gateway_openings import gateway_opening_profile
+    from salute_mapper.gateway_openings import gateway_opening_profile
 
     valve = gateway_opening_profile("valve", "opened", 80)
     assert valve.read() == {"open_state": "open", "open_percentage": 80}
@@ -104,7 +104,7 @@ def test_gateway_binary_contract_preserves_readings_and_restricts_commands():
 
 
 def test_report_and_query_can_have_distinct_readings():
-    from sberhome_mapper.capabilities import DeviceProfile, Property
+    from salute_mapper.capabilities import DeviceProfile, Property
 
     profile = DeviceProfile(
         (),

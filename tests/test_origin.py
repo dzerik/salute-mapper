@@ -1,7 +1,7 @@
 """An exported device must not be inferred from its room or its friendly name."""
 
-from sberhome_mapper.links import choose_channel
-from sberhome_mapper.origin import ExportIndex
+from salute_mapper.links import choose_channel
+from salute_mapper.origin import ExportIndex
 
 
 def test_local_source_and_conflicts():

@@ -1,6 +1,11 @@
-# sberhome-mapper
+# salute-mapper
 
 Локальная библиотека для обмена состояниями и командами между Home Assistant, Sber Gateway и Sber C2C. Для работы нужен Python 3.13 или новее. Пакет использует только стандартную библиотеку Python. Клиенты HTTP, WebSocket и MQTT, авторизация и регистрация сущностей в Home Assistant остаются в интеграциях.
+
+В версии 1.0.0 изменены название дистрибутива и путь импорта. Для самостоятельных
+скриптов установите `salute-mapper` и замените прежнее имя пакета в импортах
+на `salute_mapper`. Имена классов и функций сохранены. Пользователям HACS
+ничего устанавливать дополнительно не нужно. Интеграции включают готовые модули.
 
 ## Быстрый старт
 
@@ -14,9 +19,9 @@ uv run --locked python examples/roundtrip.py
 Пример работает без учётной записи, сети и подключённых устройств.
 
 ```python
-from sberhome_mapper import Device, Feature
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec
-from sberhome_mapper.ha import HomeAssistantMapper
+from salute_mapper import Device, Feature
+from salute_mapper.codecs import C2CCodec, GatewayCodec
+from salute_mapper.ha import HomeAssistantMapper
 
 device = Device.climate(
     fan_modes=("Auto", "LOW", "High"),
@@ -43,7 +48,7 @@ assert calls[0].data == {"preset_mode": "Boost"}
 
 ## Какие устройства поддержаны
 
-Версия 0.10.1 использует снимок из 29 категорий, 96 функций и 227 связей между ними. Кодеки преобразуют все связи из снимка с учётом допустимого направления. Категории Сбера и соответствующие домены HA перечислены ниже.
+Версия 1.0.0 использует снимок из 29 категорий, 96 функций и 227 связей между ними. Кодеки преобразуют все связи из снимка с учётом допустимого направления. Категории Сбера и соответствующие домены HA перечислены ниже.
 
 | Домен HA | Категории |
 |---|---|
@@ -62,9 +67,9 @@ assert calls[0].data == {"preset_mode": "Boost"}
 `Device.for_category("curtain")` возвращает полную эталонную модель. У конкретного устройства может быть меньше возможностей. Для него передайте в `features` только фактические дополнительные функции. Обязательные поля добавляются автоматически. Пустая условная группа, неизвестная функция, команда для датчика и значение вне диапазона приводят к `MappingError`.
 
 ```python
-from sberhome_mapper import Device, Feature
-from sberhome_mapper.codecs import GatewayCodec, C2CCodec
-from sberhome_mapper.ha import HomeAssistantMapper, ServiceCall
+from salute_mapper import Device, Feature
+from salute_mapper.codecs import GatewayCodec, C2CCodec
+from salute_mapper.ha import HomeAssistantMapper, ServiceCall
 
 device = Device.for_category(
     "curtain", features=["open_set"], choices={"open_set": ["open", "close", "stop"]}
@@ -96,7 +101,7 @@ assert socket.to_services([Feature("child_lock", True)])[0].target == "child_loc
 
 ## Колонки и другие устройства StarOS
 
-[Пример распознавания и команд](examples/discovery.py) использует только демонстрационные записи. Модуль `sberhome_mapper.discovery` принимает уже собранные данные. Опрос сети и получение списка устройств выполняет интеграция.
+[Пример распознавания и команд](examples/discovery.py) использует только демонстрационные записи. Модуль `salute_mapper.discovery` принимает уже собранные данные. Опрос сети и получение списка устройств выполняет интеграция.
 
 | Функция | Входные данные |
 |---|---|
@@ -120,8 +125,8 @@ assert socket.to_services([Feature("child_lock", True)])[0].target == "child_loc
 Платформы и единицы измерения представлены строками. Интеграция связывает их с типами Home Assistant.
 
 ```python
-from sberhome_mapper.gateway_entities import map_device_to_entities
-from sberhome_mapper.gateway_profiles import primary_profile
+from salute_mapper.gateway_entities import map_device_to_entities
+from salute_mapper.gateway_profiles import primary_profile
 
 fan = {
     "id": "fan-1",
@@ -143,7 +148,7 @@ assert profile.action("preset_mode", "high") == (("hvac_air_flow_power", "high")
 При включении вентилятора с режимом передавайте в `GatewayCommands.fan_turn_on` параметр
 `category`. Вызов без категории сохраняет поддержку нестандартных режимов старых клиентов.
 
-Для снимка дома вызовите `index_pairs(devices, homes)` из `sberhome_mapper.records`.
+Для снимка дома вызовите `index_pairs(devices, homes)` из `salute_mapper.records`.
 Оба словаря индексируются по ID устройства. Первый хранит записи устройств, второй хранит
 ID домов. Передайте результат для родителя через `pair=pairs.get(parent_id)` в
 `map_device_to_entities`. У пары со статусом `confirmed` есть две физические колонки
@@ -187,7 +192,7 @@ ID домов. Передайте результат для родителя ч�
 с реле и отдельным датчиком положения сохраняют собственную логику.
 
 ```python
-from sberhome_mapper.openings import opening_profile
+from salute_mapper.openings import opening_profile
 
 valve = opening_profile("valve", "open", {"supported_features": 15, "current_position": 62})
 assert "open_percentage" in valve.describe()
@@ -213,8 +218,8 @@ assert valve.action("open_percentage", 37).data == {"position": 37}
 передаётся как `cooling` в C2C и как `cool` в Gateway.
 
 ```python
-from sberhome_mapper.c2c_climate import ClimateSnapshot, Setpoint
-from sberhome_mapper.gateway_climate import climate_config_for
+from salute_mapper.c2c_climate import ClimateSnapshot, Setpoint
+from salute_mapper.gateway_climate import climate_config_for
 
 ac = ClimateSnapshot(
     Setpoint("hvac_ac", 16, 30, step=0.5),
@@ -246,8 +251,8 @@ assert radiator.action("target_temperature", 30) == (("hvac_temp_set", 30),)
 для цветовой температуры 0–1000.
 
 ```python
-from sberhome_mapper.c2c_light import LightSnapshot
-from sberhome_mapper.gateway_light import LightConfig
+from salute_mapper.c2c_light import LightSnapshot
+from salute_mapper.gateway_light import LightConfig
 
 lamp = LightSnapshot().observe(
     is_on=True,
@@ -314,7 +319,7 @@ uv run --locked python tools/compare_projects.py --check-usage --check-catalog .
 
 Параметр `--check-usage` проверяет вызовы кода маппера при выполнении сценариев в дочерних процессах. Параметр `--check-catalog` сравнивает открытые константы сгенерированных справочников MQTT Bridge и библиотеки, кроме времени загрузки. Без этих параметров можно сравнивать расчёты с более ранними версиями интеграций.
 
-| Исходник в `src/sberhome_mapper/` | Что использует интеграция |
+| Исходник в `src/salute_mapper/` | Что использует интеграция |
 | --- | --- |
 | `categories.py`, `discovery.py` | SberHome определяет категорию и платформы. Для определения семейства устройства действуют более строгие правила, чем для сопоставления исторических имён иконок. |
 | `gateway_registry.py` | В реестре Gateway 31 категория, включая колонки и стереопары, 104 описания сущностей и 86 описаний атрибутов. В C2C доступны 29 категорий из публичного справочника. |
@@ -346,7 +351,7 @@ uv run --locked python tools/codegen.py
 uv run --locked python tools/codegen.py --check
 ```
 
-Первая команда проверяет входные данные и создаёт 11 модулей в `src/sberhome_mapper/_generated/` и `catalog.json`. Вторая сравнивает ожидаемый результат с файлами на диске без записи. Снимок включает типы, значения, диапазоны, шаги, обязательность, условия, подписи и структуры сообщений. У `reject_call` и `unlock` документация даёт только примеры. Используются известные значения `reject` и `unlock`. Для `hcho_float`, `tvoc_float` и источника HDMI предусмотрены варианты записи из примеров Сбера.
+Первая команда проверяет входные данные и создаёт 11 модулей в `src/salute_mapper/_generated/` и `catalog.json`. Вторая сравнивает ожидаемый результат с файлами на диске без записи. Снимок включает типы, значения, диапазоны, шаги, обязательность, условия, подписи и структуры сообщений. У `reject_call` и `unlock` документация даёт только примеры. Используются известные значения `reject` и `unlock`. Для `hcho_float`, `tvoc_float` и источника HDMI предусмотрены варианты записи из примеров Сбера.
 
 Чтобы обновить данные из [документации Сбера](https://developers.sber.ru/docs/ru/smarthome/c2c/functions), запустите следующие команды.
 

@@ -1,7 +1,7 @@
 import pytest
 
-from sberhome_mapper import Device, Feature, MappingError
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec
+from salute_mapper import Device, Feature, MappingError
+from salute_mapper.codecs import C2CCodec, GatewayCodec
 
 
 def test_socket_reading_preserves_units_and_restricts_commands():

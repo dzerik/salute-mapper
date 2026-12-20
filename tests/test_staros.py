@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from sberhome_mapper.staros import (
+from salute_mapper.staros import (
     build_staros_value,
     build_synthetic_equalizer,
     map_settings_screen_to_entities,
@@ -81,7 +81,7 @@ def test_slider_bounds_and_select_wire_values():
 
 
 def test_synthetic_equalizer_uses_stable_band_ids_and_presets():
-    from sberhome_mapper.staros import (
+    from salute_mapper.staros import (
         builtin_equalizer_preset_names,
         equalizer_preset_bands,
         product_supports_equalizer,

@@ -2,8 +2,8 @@
 
 import pytest
 
-from sberhome_mapper import Device, Feature, HVACMode, MappingError
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec
+from salute_mapper import Device, Feature, HVACMode, MappingError
+from salute_mapper.codecs import C2CCodec, GatewayCodec
 
 
 @pytest.mark.parametrize("codec", [GatewayCodec, C2CCodec])

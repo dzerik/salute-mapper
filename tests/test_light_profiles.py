@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from sberhome_mapper.c2c_light import LightSnapshot
-from sberhome_mapper.capabilities import ServiceCall
-from sberhome_mapper.gateway_light import Indicator, LightConfig
+from salute_mapper.c2c_light import LightSnapshot
+from salute_mapper.capabilities import ServiceCall
+from salute_mapper.gateway_light import Indicator, LightConfig
 
 
 @pytest.mark.parametrize(

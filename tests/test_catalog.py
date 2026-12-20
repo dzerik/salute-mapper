@@ -1,7 +1,7 @@
 import pytest
 
-from sberhome_mapper import CATEGORIES, FEATURES, Device, Feature, MappingError
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec, LightScale
+from salute_mapper import CATEGORIES, FEATURES, Device, Feature, MappingError
+from salute_mapper.codecs import C2CCodec, GatewayCodec, LightScale
 
 
 def test_published_catalog_is_available_offline():

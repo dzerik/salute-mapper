@@ -1,6 +1,6 @@
 [project]
-name = "sberhome-mapper"
-version = "0.10.1"
+name = "salute-mapper"
+version = "1.0.0"
 description = "Bidirectional mapping of Sber smart home devices, states and commands for Home Assistant"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -11,7 +11,7 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/sberhome_mapper"]
+packages = ["src/salute_mapper"]
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "schemas", "tests", "tools", "examples", "README.md", "pyproject.toml", "uv.lock"]
@@ -34,5 +34,5 @@ strict = true
 files = ["src", "tools", "examples"]
 
 [tool.coverage.run]
-source = ["sberhome_mapper"]
+source = ["salute_mapper"]
 branch = true

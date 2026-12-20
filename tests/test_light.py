@@ -1,7 +1,7 @@
 import pytest
 
-from sberhome_mapper import HSV, Device, Feature, MappingError
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec, LightScale
+from salute_mapper import HSV, Device, Feature, MappingError
+from salute_mapper.codecs import C2CCodec, GatewayCodec, LightScale
 
 
 def test_brightness_uses_each_integrations_rounding_rule():

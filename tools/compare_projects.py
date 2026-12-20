@@ -6,9 +6,9 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from sberhome_mapper import HSV, Device, Feature, HVACMode, _generated
-from sberhome_mapper.codecs import C2CCodec, GatewayCodec, LightScale
-from sberhome_mapper.ha import HomeAssistantMapper
+from salute_mapper import HSV, Device, Feature, HVACMode, _generated
+from salute_mapper.codecs import C2CCodec, GatewayCodec, LightScale
+from salute_mapper.ha import HomeAssistantMapper
 
 # Start profiling after imports. Record actual calls, not the mere presence of a
 # generated module in the checkout. The probes run only in child interpreters.
@@ -27,9 +27,9 @@ GATEWAY = (
     """
 import json
 from homeassistant.components.climate import HVACMode
-from custom_components.sberhome.aiosber.dto import DeviceDto
-from custom_components.sberhome.aiosber.dto.settings import SettingScreenDto
-from custom_components.sberhome.aiosber.service.stereo import index_pairs
+from custom_components.sberhome._salute_client.home.dto import DeviceDto
+from custom_components.sberhome._salute_client.home.dto.settings import SettingScreenDto
+from custom_components.sberhome._mapper_records import index_pairs
 from custom_components.sberhome.adapters.staros import map_settings_screen_to_entities
 from custom_components.sberhome.adapters.entities import map_device_to_entities
 from custom_components.sberhome.adapters.commands import commands,build_light_command

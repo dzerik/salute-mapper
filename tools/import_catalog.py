@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-TARGET = Path(__file__).resolve().parents[1] / "src/sberhome_mapper/catalog.json"
+TARGET = Path(__file__).resolve().parents[1] / "src/salute_mapper/catalog.json"
 
 
 def project(spec: dict[str, Any]) -> dict[str, Any]:
