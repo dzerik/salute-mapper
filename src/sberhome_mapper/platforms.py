@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from .c2c_controls import VACUUM_STATUS
+from .c2c_measurements import UNIT_FAHRENHEIT, to_celsius
 from .models import Device, Feature, MappingError, number
 from .modes import PERCENTAGES as PERCENTAGES
 from .modes import percentage_to_speed
@@ -98,12 +100,7 @@ _CLASSES = {
     "power": "power",
     "current": "current",
 }
-VACUUM_STATES = {
-    "cleaning": "cleaning",
-    "returning": "returning_to_dock",
-    "paused": "pause",
-    "docked": "docked",
-}
+VACUUM_STATES = {k: v for k, v in VACUUM_STATUS.items() if k not in ("idle", "error")}
 THERMOSTAT = {"heat": "heating", "auto": "auto", "cool": "cooling"}
 FIELDS = {
     "climate": {
@@ -196,7 +193,7 @@ def read_number(key: str, value: object, unit: object = None) -> float:
     dest = UNITS.get(key)
     if unit and unit != dest:
         if dest == "°C" and unit in ("°F", "F"):
-            n = (n - 32) * 5 / 9
+            n = to_celsius(n, UNIT_FAHRENHEIT)
         else:
             factors: dict[str, dict[str, float]] = {
                 "mmHg": {

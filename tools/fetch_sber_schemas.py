@@ -7,9 +7,9 @@ Reuse unchanged category, function and structure entries from a verified
 snapshot. A missing map or a changed parser forces a full HTML crawl.
 The separate sber_page_hashes.json file is only a cache for these artifacts:
 
-1. ``schemas/sber_schemas.json`` — per-category
+1. ``sber_schemas.json`` — per-category
    reference models (features, allowed_values, dependencies).
-2. ``schemas/sber_full_spec.json`` — unified
+2. ``sber_full_spec.json`` — unified
    artifact containing every category + every function with type,
    range, usage and cross-references between them, plus the
    ``structures`` / ``protocol`` sections read off the pages that
@@ -113,8 +113,14 @@ CATEGORIES: tuple[str, ...] = (
 )
 
 BASE_URL = "https://developers.sber.ru/docs/ru/smarthome/c2c"
-SCHEMAS_FILE = Path(__file__).parent.parent / "schemas" / "sber_schemas.json"
-FULL_SPEC_FILE = Path(__file__).parent.parent / "schemas" / "sber_full_spec.json"
+ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOTS = (
+    ROOT / "tests/hacs/__snapshots__"
+    if (ROOT / "custom_components/sber_mqtt_bridge").is_dir()
+    else ROOT / "schemas"
+)
+SCHEMAS_FILE = SNAPSHOTS / "sber_schemas.json"
+FULL_SPEC_FILE = SNAPSHOTS / "sber_full_spec.json"
 
 # Links on /functions to exclude (structural pages, not functions)
 _STRUCTURAL_LINKS = (

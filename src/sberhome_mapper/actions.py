@@ -4,6 +4,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from .c2c_controls import (
+    CHANNEL_SERVICES,
+    COVER_SERVICES,
+    VACUUM_COMMANDS,
+    VALVE_SERVICES,
+    VOLUME_SERVICES,
+)
+from .c2c_controls import MEDIA_KEYS as _MEDIA_KEYS
+from .enum_matcher import normalize_enum_token
+from .media import volume_percent
 from .models import BASIC_MODES, Device, Feature, MappingError, number
 from .platforms import DOMAINS, PERCENTAGES, THERMOSTAT, describe
 from .spec import FEATURES
@@ -21,20 +31,10 @@ def volume(value: object) -> int:
     level = number(value, "volume_level")
     if not 0 <= level <= 1:
         raise MappingError("Invalid volume")
-    # Truncate fractional percentages like Gateway and C2C, preserving exact levels
-    # such as 0.29 which become 28.999999999999996 in binary floating point.
-    return int(round(level * 100, 10))
+    return volume_percent(level)
 
 
-_MEDIA_KEYS = {
-    "play": "media_play",
-    "pause": "media_pause",
-    "next": "media_next_track",
-    "previous": "media_previous_track",
-    "confirm": "media_play_pause",
-}
 _SWING = {"no": "off", "rotation": "both", "swing": "on"}
-_COVER = {"open": "open", "close": "close", "stop": "stop"}
 
 
 def primary_call(
@@ -69,7 +69,8 @@ def primary_call(
             field = "mode" if domain == "humidifier" else "preset_mode"
             return ServiceCall(domain, "set_" + field, {field: device.fan.action(mode)[2]})
         case "open_set":
-            return ServiceCall(domain, f"{_COVER[mode]}_{domain}", {})
+            services = VALVE_SERVICES if domain == "valve" else COVER_SERVICES
+            return ServiceCall(domain, services[mode], {})
         case "open_percentage":
             return ServiceCall(domain, f"set_{domain}_position", {"position": value})
         case "light_transmission_percentage":
@@ -78,7 +79,7 @@ def primary_call(
             if number(value, key) <= 100:
                 return ServiceCall(domain, "volume_set", {"volume_level": number(value, key) / 100})
         case "volume":
-            return ServiceCall(domain, "volume_up" if mode == "+" else "volume_down", {})
+            return ServiceCall(domain, VOLUME_SERVICES[mode], {})
         case "mute":
             return ServiceCall(domain, "volume_mute", {"is_volume_muted": value})
         case "source":
@@ -91,23 +92,12 @@ def primary_call(
                 {"media_content_type": "channel", "media_content_id": str(int(number(value, key)))},
             )
         case "channel":
-            return ServiceCall(
-                domain, "media_next_track" if mode == "+" else "media_previous_track", {}
-            )
+            return ServiceCall(domain, CHANNEL_SERVICES[mode], {})
         case "custom_key":
             if mode in _MEDIA_KEYS:
                 return ServiceCall(domain, _MEDIA_KEYS[mode], {})
         case "vacuum_cleaner_command":
-            return ServiceCall(
-                domain,
-                {
-                    "start": "start",
-                    "resume": "start",
-                    "pause": "pause",
-                    "return_to_dock": "return_to_base",
-                }[mode],
-                {},
-            )
+            return ServiceCall(domain, VACUUM_COMMANDS[mode], {})
     return None
 
 
@@ -175,7 +165,7 @@ def media_feature(
         label = data["source"]
         return Feature(
             "source",
-            {v: k for k, v in sources.items()}.get(label, label.casefold().replace(" ", "")),
+            {v: k for k, v in sources.items()}.get(label, normalize_enum_token(label)),
         )
     elif (
         service == "play_media"

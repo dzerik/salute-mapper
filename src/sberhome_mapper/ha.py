@@ -5,6 +5,8 @@ from typing import Any
 
 from .actions import ServiceCall as ServiceCall
 from .actions import linked_call, linked_feature, media_feature, primary_call, volume
+from .c2c_controls import VACUUM_STATUS, map_event_type
+from .enum_matcher import normalize_enum_token
 from .models import BASIC_MODES, HSV, Device, Feature, HVACMode, MappingError, number
 from .platforms import (
     DOMAINS,
@@ -113,18 +115,10 @@ class HomeAssistantMapper:
                 return None
             event = Feature(key, "pir")
         else:
-            if any(x in name for x in ("release", "triple", "quadruple", "many")):
+            kind = map_event_type(name)
+            if kind is None:
                 return None
-            for tokens, _kind in (
-                (("long", "hold"), "long_press"),
-                (("double",), "double_click"),
-                (("single", "short", "press", "click", "toggle"), "click"),
-            ):
-                if any(x in name for x in tokens):
-                    break
-            else:
-                return None
-            event = Feature(key, _kind)
+            event = Feature(key, kind)
         self.device.validate(event)
         return event
 
@@ -138,7 +132,7 @@ class HomeAssistantMapper:
         for key, label in self.sources.items():
             if label == name:
                 return key
-        return name.casefold().replace(" ", "")
+        return normalize_enum_token(name)
 
     def read(self, state: str, attributes: Mapping[str, Any]) -> tuple[Feature, ...]:
         """Read a HA state. Auxiliary entities are handled separately by read_entity."""
@@ -166,7 +160,7 @@ class HomeAssistantMapper:
         elif domain in ("cover", "valve"):
             out.append(Feature("open_state", "close" if state == "closed" else state))
         elif domain == "vacuum" and "vacuum_cleaner_status" in keys:
-            status = VACUUM_STATES.get(state, "pause" if state in ("idle", "error") else state)
+            status = VACUUM_STATUS.get(state, state)
             out.append(Feature("vacuum_cleaner_status", status))
         elif (
             domain == "fan"

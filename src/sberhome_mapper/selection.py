@@ -6,9 +6,11 @@ from math import ceil, floor
 from typing import Any
 
 from .discovery import identify
+from .enum_matcher import invert_value_map, map_ha_values
 from .gateway_climate import normalize_mode
 from .models import BASIC_MODES, C2C_MODES, Device, FanModes, HVACMode, MappingError, number
 from .platforms import DOMAINS, FIELDS
+from .ranges import documented_bounds
 from .spec import CATEGORIES, FEATURES
 
 _DEFAULTS = {
@@ -108,8 +110,9 @@ def select_ha(
             keys.add("hvac_work_mode")
             choices["hvac_work_mode"] = tuple(C2C_MODES[m] for m in modes)
         if "hvac_temp_set" in keys | spec.required:
-            low = max(5, ceil(number(attrs.get("min_temp", 5), "min_temp")))
-            high = min(50, floor(number(attrs.get("max_temp", 50), "max_temp")))
+            bounds = documented_bounds(category, "hvac_temp_set") or (5, 50)
+            low = ceil(max(bounds[0], number(attrs.get("min_temp", 5), "min_temp")))
+            high = floor(min(bounds[1], number(attrs.get("max_temp", 50), "max_temp")))
             step = number(attrs.get("target_temp_step", 1), "target_temp_step")
             if (
                 step <= 0
@@ -146,10 +149,7 @@ def select_ha(
         elif fan.modes:
             keys.discard("hvac_air_flow_power")
     elif domain == "media_player":
-        for label in _strings(attrs, "source_list"):
-            key = label.casefold().replace(" ", "")
-            if key in _SOURCE_NAMES:
-                sources[key] = label
+        sources = invert_value_map(map_ha_values(_strings(attrs, "source_list"), _SOURCE_NAMES))
         if sources:
             keys.add("source")
             choices["source"] = tuple(sources)

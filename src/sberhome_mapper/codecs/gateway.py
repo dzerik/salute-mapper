@@ -8,6 +8,7 @@ from typing import Any
 from ..converters import LightScale, decode_hsv, encode_hsv
 from ..discovery import EPOCH_PREFIXES
 from ..gateway_climate import normalize_mode
+from ..gateway_commands import command_field
 from ..gateway_values import MILLIAMPS_PER_AMP
 from ..models import HSV, Device, Feature, HVACMode, MappingError, number
 from ..selection import select_gateway
@@ -35,20 +36,9 @@ class GatewayCodec(Codec):
         self.gateway_only_values: dict[str, tuple[str, ...]] = {}
 
     def _command(self, feature: Feature) -> Packet:
-        key, value = feature.key, feature.value
-        if key in ("open_set", "open_left_set", "open_right_set"):
-            if value == "stop":
-                return {"key": key.removesuffix("set") + "state", **pack("ENUM", "stop")}
-            return {"key": key, **pack("INTEGER", 100 if value == "open" else 0)}
-        if key in ("open_percentage", "open_left_percentage", "open_right_percentage"):
-            return {
-                "key": key.removesuffix("percentage") + "set",
-                **pack("INTEGER", int(number(value, key))),
-            }
-        if key == "volume":
-            return {"key": "direction", **pack("ENUM", value)}
-        if key == "vacuum_cleaner_command" and value == "return_to_dock":
-            return {"key": key, **pack("ENUM", "return_to_base")}
+        if command := command_field(feature.key, feature.value):
+            key, kind, value = command
+            return {"key": key, **pack(kind, value)}
         return self._encode(feature)
 
     def _encode(self, feature: Feature) -> Packet:

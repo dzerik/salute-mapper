@@ -2,8 +2,9 @@
 # ruff: noqa: T201
 """Generate Sber-derived Python modules from the unified spec artifact.
 
-Reads ``schemas/sber_full_spec.json`` and writes the runtime catalog.json and the
-modules under ``src/sberhome_mapper/_generated/``:
+Read the project snapshot and generate the local _generated package.
+The mapper also exports catalog.json. Bridge builds use tests/hacs/__snapshots__
+and custom_components/sber_mqtt_bridge without a dependency on the mapper checkout.
 
 - ``feature_types.py``  — ``FEATURE_TYPES: dict[str, str]``
   (feature name → Sber value type)
@@ -70,17 +71,16 @@ from pathlib import Path
 from textwrap import dedent
 from typing import TYPE_CHECKING, Any
 
-if TYPE_CHECKING or __package__:
-    from .import_catalog import project
-else:
-    from import_catalog import project
-
-SPEC_FILE = Path(__file__).parent.parent / "schemas" / "sber_full_spec.json"
-OUTPUT_DIR = Path(__file__).parent.parent / "src" / "sberhome_mapper" / "_generated"
+ROOT = Path(__file__).resolve().parents[1]
+BRIDGE = ROOT / "custom_components" / "sber_mqtt_bridge"
+BRIDGE_BUILD = BRIDGE.is_dir()
+SNAPSHOTS = ROOT / "tests/hacs/__snapshots__" if BRIDGE_BUILD else ROOT / "schemas"
+SPEC_FILE = SNAPSHOTS / "sber_full_spec.json"
+OUTPUT_DIR = (BRIDGE if BRIDGE_BUILD else ROOT / "src/sberhome_mapper") / "_generated"
 
 VALID_TYPES = frozenset({"BOOL", "INTEGER", "FLOAT", "STRING", "ENUM", "COLOUR"})
 
-HEADER = '''"""AUTO-GENERATED from schemas/sber_full_spec.json.
+HEADER = '''"""AUTO-GENERATED from {snapshot}.
 
 DO NOT EDIT BY HAND.  Regenerate with:
 
@@ -91,7 +91,7 @@ Spec generated at: {generated_at}
 """
 
 from __future__ import annotations
-'''
+'''.replace("{snapshot}", SPEC_FILE.relative_to(ROOT).as_posix())
 
 
 # ---------------------------------------------------------------------------
@@ -1105,8 +1105,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
-    catalog = json.dumps(project(spec), indent=2, sort_keys=True, allow_nan=False) + "\n"
-    rendered.append((OUTPUT_DIR.parent / "catalog.json", catalog))
+    if not BRIDGE_BUILD:
+        if TYPE_CHECKING or __package__:
+            from .import_catalog import project
+        else:
+            from import_catalog import project
+
+        catalog = json.dumps(project(spec), indent=2, sort_keys=True, allow_nan=False) + "\n"
+        rendered.append((OUTPUT_DIR.parent / "catalog.json", catalog))
     drift_found = False
     for target_path, expected in rendered:
         if args.check:

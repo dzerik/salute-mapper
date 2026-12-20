@@ -10,6 +10,7 @@ from .modes import C2C_MODES as C2C_MODES
 from .modes import WIRE_MODES as WIRE_MODES
 from .modes import FanModes as FanModes
 from .modes import HVACMode as HVACMode
+from .ranges import documented_bounds
 from .spec import CATEGORIES, FEATURES
 
 
@@ -130,7 +131,7 @@ class Device:
             1_000_000 / self.kelvin[1]
         ):
             raise MappingError("Invalid Kelvin range")
-        bounds = FEATURES["hvac_temp_set"].bounds
+        bounds = documented_bounds(self.category, "hvac_temp_set")
         low, high, step = self.target
         if (
             not bounds

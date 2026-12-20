@@ -27,6 +27,10 @@ GATEWAY = (
     """
 import json
 from homeassistant.components.climate import HVACMode
+from custom_components.sberhome.aiosber.dto import DeviceDto
+from custom_components.sberhome.aiosber.dto.settings import SettingScreenDto
+from custom_components.sberhome.sbermap.transform.staros_settings import map_settings_screen_to_entities
+from custom_components.sberhome.sbermap.transform import map_device_to_entities
 from custom_components.sberhome.sbermap.spec.ha_mapping import resolve_category
 from custom_components.sberhome.sbermap.transform import covers,media_players,humidifiers,vacuums
 from custom_components.sberhome.sbermap.transform.climate_helpers import (
@@ -39,11 +43,23 @@ from custom_components.sberhome.sbermap.transform.lights import LightConfig,buil
     + TRACE
     + """
 resolve_category("cat_ledstrip_m")
+screen=SettingScreenDto.from_dict({"settings":[{"id":"night","type":"TOGGLE","enabled":True}]})
+setting,=map_settings_screen_to_entities(screen,"sberboom-r2","probe")
+assert setting.unique_id=="staros_probe_night" and setting.state=="on"
+entities=map_device_to_entities(DeviceDto.from_dict({
+    "id":"probe","name":"test","image_set_type":"cat_socket_m","reported_state":[
+        {"key":"on_off","type":"BOOL","bool_value":True},
+        {"key":"cur_current","type":"INTEGER","integer_value":1250},
+    ]
+}))
+assert any(entity.state==1.25 for entity in entities),entities
 cfg=LightConfig(brightness_range=(100,900), has_brightness=True,has_colour=True)
 def light(i,hs=None):
     return {f.key:f.to_dict() for f in build_light_command(
         cfg,"test",is_on=True,brightness=i,hs_color=hs)}
 print(json.dumps({
+    "volume_levels":[media_players.build_tv_volume_command(
+        device_id="tv",volume_level=i/100)[0].integer_value for i in range(101)],
     "brightness":[light(i)["light_brightness"] for i in range(1,256)],
     "colour":light(128,(120,50))["light_colour"],
     "mode":build_climate_set_hvac_mode_command(
@@ -94,6 +110,7 @@ print(json.dumps({
     "speeds":[_percentage_to_sber_speed(i) for i in range(1,101)],
     "pressure":_to_mmhg(1013.25,{"unit_of_measurement":"hPa"}),
     "presses":{x:map_event_type(x) for x in ("hold_release","double_press","long","single","triple_click")},
+    "volume_levels":[_volume_converter({"volume_level":i/100}) for i in range(101)],
     "volume":_volume_converter({"volume_level":0.458}),
     "vacuum":_SBER_CMD_TO_HA_SERVICE,
     "current":to_sber_energy_value("current","1.25","A",category="socket"),
@@ -162,6 +179,17 @@ def main() -> None:
             {
                 "categories.resolve_category",
                 "gateway_light.light_command",
+                "gateway_state.merge_readings",
+                "gateway_state.primary_state",
+                "gateway_state.select_features",
+                "gateway_registry.applies",
+                "staros.map_settings_screen_to_entities",
+                "gateway_commands.GatewayCommands.cover_position",
+                "gateway_commands.GatewayCommands.cover_stop",
+                "gateway_commands.GatewayCommands.tv_volume",
+                "gateway_commands.GatewayCommands.humidifier_set_humidity",
+                "gateway_commands.GatewayCommands.vacuum",
+                "media.volume_percent",
                 "gateway_climate.mode_command",
                 "gateway_values.IntegerScaleCodec.to_ha",
             },
@@ -173,6 +201,10 @@ def main() -> None:
                 "c2c_light.ColorConverter.ha_to_sber_hsv",
                 "c2c_light.LinearConverter.ha_to_sber",
                 "modes.work_state",
+                "c2c_controls.map_event_type",
+                "c2c_measurements.to_mmhg",
+                "c2c_controls.volume_from_attributes",
+                "media.volume_percent",
                 "modes.FanModes.read",
                 "modes.percentage_to_speed",
             },
@@ -239,6 +271,8 @@ def main() -> None:
         check(key, vac.to_services([Feature("vacuum_cleaner_command", key)])[0].service, service)
     tv = HomeAssistantMapper(Device.for_category("tv"))
     vol = tv.from_service("volume_set", {"volume_level": 0.458})[0]
+    check("TV Gateway 0–100%", gw["volume_levels"], list(range(101)))
+    check("TV C2C 0–100%", bridge["volume_levels"], list(range(101)))
     check("TV volume", vol.value, bridge["volume"])
     commands = [
         ("curtain", Feature("open_percentage", 65)),
