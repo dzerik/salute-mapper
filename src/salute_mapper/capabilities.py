@@ -45,19 +45,16 @@ class Capability[Plan]:
             return None
         if self.limits is not None:
             low, high, step = self.limits
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not low <= value <= high
-                or step <= 0
-            ):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return None
+            if not low <= value <= high or step <= 0:
                 return None
             if isinstance(step, float):
                 # Decimal steps such as 0.1 are inexact in binary floating point.
                 ticks = (value - low) / step
-                if not isfinite(ticks) or not isclose(
-                    ticks, round(ticks), rel_tol=0.0, abs_tol=1e-8
-                ):
+                if not isfinite(ticks):
+                    return None
+                if not isclose(ticks, round(ticks), rel_tol=0.0, abs_tol=1e-8):
                     return None
             elif type(value) is not int or (value - low) % step:
                 return None
