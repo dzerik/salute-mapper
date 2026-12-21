@@ -1,0 +1,92 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dzerik/salute-c2c-spec
+          ref: 0c263d869846734872e4397070faf3f70ffd9c1e # 0.2.2
+          path: salute-c2c-spec
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r .github/requirements.txt
+      - name: Install locked development dependencies and extras
+        run: uv sync --locked --all-extras --python "${{ matrix.python }}"
+      - name: Check formatting, lint and types
+        run: |
+          uv run --locked --all-extras ruff check .
+          uv run --locked --all-extras ruff format --check .
+          uv run --locked --all-extras mypy
+      - name: Test with branch coverage
+        run: |
+          uv run --locked --all-extras coverage run -m pytest -q
+          uv run --locked --all-extras coverage report --fail-under=91
+      - name: Build sdist and wheel, check PyPI metadata
+        run: |
+          uv build
+          python -m twine check --strict dist/*
+          (cd dist && sha256sum ./*) >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify clean installation of each archive
+        run: |
+          for artifact in dist/*.whl dist/*.tar.gz; do
+            python -m venv --clear "$RUNNER_TEMP/smoke"
+            python_bin="$RUNNER_TEMP/smoke/bin/python"
+            "$python_bin" -m pip install "$artifact" ../salute-c2c-spec
+            "$python_bin" -m pip check
+            "$python_bin" -I - <<'PY'
+          import importlib.metadata as md
+          import importlib.resources as resources
+          import sys, tomllib
+          with open("pyproject.toml", "rb") as f:
+              project = tomllib.load(f)["project"]
+          dist = md.distribution(project["name"])
+          assert dist.version == project["version"]
+          assert dist.metadata["License-Expression"] == "MIT"
+          assert {"LICENSE", "LEGAL.md"} <= set(dist.metadata.get_all("License-File"))
+          assert resources.files("salute_mapper").joinpath("py.typed").is_file()
+          assert "homeassistant" not in sys.modules
+          PY
+          done
+      - name: Keep the verified release candidate
+        if: matrix.python == '3.13'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distributions
+          path: project/dist/*
+          if-no-files-found: error
+          retention-days: 7
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low
+          comment-summary-in-pr: never

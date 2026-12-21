@@ -1,0 +1,30 @@
+name: Ошибка
+description: Сообщить о воспроизводимой ошибке библиотеки
+title: "[bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Для уязвимостей используйте [закрытый отчёт](https://github.com/dzerik/salute-mapper/security/advisories/new).
+        Замените названия комнат, координаты, серийные номера, MAC, IP и идентификаторы реестра. Достаточно синтетического состояния и набора доступных функций.
+  - type: textarea
+    id: details-0
+    attributes:
+      label: Окружение
+      description: "Версии пакета, Python, ОС и связанных библиотек."
+    validations:
+      required: true
+  - type: textarea
+    id: details-1
+    attributes:
+      label: Как воспроизвести
+      description: "Укажите направление преобразования, категорию, исходную команду или состояние, допустимые диапазоны и ожидаемый результат. Для регрессии приложите минимальный обратный пример."
+    validations:
+      required: true
+  - type: textarea
+    id: details-2
+    attributes:
+      label: Ожидаемый и фактический результат
+      description: "Приложите только обезличенный фрагмент ошибки."
+    validations:
+      required: true

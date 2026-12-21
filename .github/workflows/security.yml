@@ -1,0 +1,63 @@
+name: Security
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dzerik/salute-c2c-spec
+          ref: 0c263d869846734872e4397070faf3f70ffd9c1e # 0.2.2
+          path: salute-c2c-spec
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r .github/requirements.txt
+      - name: Audit all locked registry packages for this interpreter
+        run: |
+          uv export --locked --all-extras --no-emit-project --no-emit-package salute-c2c-spec --output-file "$RUNNER_TEMP/locked.txt" --quiet
+          pip-audit --strict --disable-pip --require-hashes --progress-spinner off -r "$RUNNER_TEMP/locked.txt"
+      - name: Resolve all extras, development, build and CI dependencies
+        run: |
+          python -I - <<'PY' > "$RUNNER_TEMP/requirements.txt"
+          import tomllib
+          with open("pyproject.toml", "rb") as f:
+              cfg = tomllib.load(f)
+          project = cfg["project"]
+          for requirements in (project["dependencies"], *project.get("optional-dependencies", {}).values(),
+                               cfg["build-system"]["requires"], cfg["dependency-groups"]["dev"]):
+              for requirement in requirements:
+                  print(requirement)
+          PY
+          python -m pip install --dry-run --ignore-installed --report "$RUNNER_TEMP/resolved.json" \
+            -r "$RUNNER_TEMP/requirements.txt" -r .github/requirements.txt ../salute-c2c-spec
+          jq -er '.install[] | select(.metadata.name != "salute-c2c-spec" or .download_info.dir_info == null) | "\(.metadata.name)==\(.metadata.version) --hash=sha256:\(.download_info.archive_info.hashes.sha256)"' \
+            "$RUNNER_TEMP/resolved.json" > "$RUNNER_TEMP/resolved.txt"
+          wc -l "$RUNNER_TEMP/resolved.txt"
+      - name: Audit the fresh resolution
+        run: pip-audit --strict --disable-pip --require-hashes --progress-spinner off -r "$RUNNER_TEMP/resolved.txt"

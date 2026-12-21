@@ -409,7 +409,7 @@ wheels = [
 
 [[package]]
 name = "salute-c2c-spec"
-version = "0.2.1"
+version = "0.2.2"
 source = { directory = "../salute-c2c-spec" }
 
 [package.metadata]
@@ -418,6 +418,7 @@ provides-extras = ["models"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "coverage", specifier = ">=7" },
     { name = "mypy", specifier = ">=1.17" },
     { name = "pytest", specifier = ">=8" },
     { name = "pyyaml", specifier = ">=6" },
@@ -426,7 +427,7 @@ dev = [
 
 [[package]]
 name = "salute-mapper"
-version = "1.2.1"
+version = "1.2.2"
 source = { editable = "." }
 dependencies = [
     { name = "salute-c2c-spec" },

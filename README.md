@@ -1,15 +1,33 @@
 # salute-mapper
 
-Локальная библиотека для обмена состояниями и командами между Home Assistant, Sber Gateway и Sber C2C. Для работы нужен Python 3.13 или новее. Справочник поставляется в пакете `salute-c2c-spec` 0.2.1 без Pydantic. Клиенты HTTP, WebSocket и MQTT, авторизация и регистрация сущностей в Home Assistant остаются в интеграциях.
+[![CI](https://github.com/dzerik/salute-mapper/actions/workflows/ci.yml/badge.svg)](https://github.com/dzerik/salute-mapper/actions/workflows/ci.yml) [![Аудит](https://github.com/dzerik/salute-mapper/actions/workflows/security.yml/badge.svg)](https://github.com/dzerik/salute-mapper/actions/workflows/security.yml)
+
+Библиотека для обмена состояниями и командами между Home Assistant, Sber Gateway и Sber C2C. Для работы нужен Python 3.13 или новее. Справочник поставляется в пакете `salute-c2c-spec` 0.2.2 без Pydantic. Клиенты HTTP, WebSocket и MQTT, авторизация и регистрация сущностей в Home Assistant остаются в интеграциях.
 
 В версии 1.0.0 изменены название дистрибутива и путь импорта. Для самостоятельных
 скриптов установите `salute-mapper` и замените прежнее имя пакета в импортах
 на `salute_mapper`. Имена классов и функций сохранены. Пользователям HACS
 ничего устанавливать дополнительно не нужно. Интеграции включают готовые модули.
 
+## Установка из исходников
+
+Проект сообщества, неофициальная реализация. Python 3.13 или новее.
+Выполните в пустом каталоге. В Windows активируйте окружение через `.venv\Scripts\Activate.ps1`.
+
+```bash
+git clone https://github.com/dzerik/salute-c2c-spec.git
+git -C salute-c2c-spec checkout --detach 0c263d869846734872e4397070faf3f70ffd9c1e
+git clone https://github.com/dzerik/salute-mapper.git
+cd salute-mapper
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install ../salute-c2c-spec .
+python -c "import salute_mapper"
+```
+
 ## Быстрый старт
 
-Для локальной разработки расположите `salute-c2c-spec` рядом с этим каталогом. Из корня проекта установите зависимости разработки и запустите [пример](examples/roundtrip.py).
+Для локальной разработки расположите `salute-c2c-spec` рядом с этим каталогом. Из корня проекта установите зависимости разработки и запустите [пример](https://github.com/dzerik/salute-mapper/blob/main/examples/roundtrip.py).
 
 ```bash
 uv sync --locked --python 3.13
@@ -101,7 +119,7 @@ assert socket.to_services([Feature("child_lock", True)])[0].target == "child_loc
 
 ## Колонки и другие устройства StarOS
 
-[Пример распознавания и команд](examples/discovery.py) использует только демонстрационные записи. Модуль `salute_mapper.discovery` принимает уже собранные данные. Опрос сети и получение списка устройств выполняет интеграция.
+[Пример распознавания и команд](https://github.com/dzerik/salute-mapper/blob/main/examples/discovery.py) использует только демонстрационные записи. Модуль `salute_mapper.discovery` принимает уже собранные данные. Опрос сети и получение списка устройств выполняет интеграция.
 
 | Функция | Входные данные |
 |---|---|
@@ -336,7 +354,7 @@ uv run --locked mypy
 uv build
 ```
 
-Для дополнительной сверки с двумя доверенными локальными проектами служит [compare_projects.py](tools/compare_projects.py). Скрипт запускает код из указанных каталогов в их собственных `.venv` и использует тестовые данные.
+Для дополнительной сверки с двумя доверенными локальными проектами служит [compare_projects.py](https://github.com/dzerik/salute-mapper/blob/main/tools/compare_projects.py). Скрипт запускает код из указанных каталогов в их собственных `.venv` и использует тестовые данные.
 
 ```bash
 uv run --locked python tools/compare_projects.py --check-usage --check-catalog ../ha-sberhome ../MQTT-SberGate
@@ -368,8 +386,8 @@ uv run --locked python tools/compare_projects.py --check-usage --check-catalog .
 ```bash
 uv build --wheel
 python tools/sync_integrations.py \
-  --mapper-wheel dist/salute_mapper-1.2.1-py3-none-any.whl \
-  --spec-wheel ../salute-c2c-spec/dist/salute_c2c_spec-0.2.1-py3-none-any.whl \
+  --mapper-wheel dist/salute_mapper-1.2.2-py3-none-any.whl \
+  --spec-wheel ../salute-c2c-spec/dist/salute_c2c_spec-0.2.2-py3-none-any.whl \
   --home ../ha-sberhome --bridge ../MQTT-SberGate --sboom ../sboom_ha
 ```
 
@@ -393,3 +411,7 @@ uv run --locked python tools/compare_projects.py ../ha-sberhome ../MQTT-SberGate
 
 При чтении примеров Сбера маппер понимает строковые значения `hcho_float`
 и `tvoc_float` и регистр `HDMI1`. При публикации он передаёт числа и `hdmi1`.
+
+## Сообщество и лицензия
+
+[Изменения](https://github.com/dzerik/salute-mapper/blob/main/CHANGELOG.md) · [Помощь](https://github.com/dzerik/salute-mapper/blob/main/SUPPORT.md) · [Участие](https://github.com/dzerik/salute-mapper/blob/main/CONTRIBUTING.md) · [Правила общения](https://github.com/dzerik/salute-mapper/blob/main/CODE_OF_CONDUCT.md) · [Безопасность](https://github.com/dzerik/salute-mapper/blob/main/SECURITY.md) · [MIT](https://github.com/dzerik/salute-mapper/blob/main/LICENSE) · [Правовые сведения](https://github.com/dzerik/salute-mapper/blob/main/LEGAL.md)

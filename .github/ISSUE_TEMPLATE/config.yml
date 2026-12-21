@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Закрытый отчёт об уязвимости
+    url: https://github.com/dzerik/salute-mapper/security/advisories/new
+    about: Не публикуйте детали уязвимостей в открытых задачах.
+  - name: Помощь с установкой и использованием
+    url: https://github.com/dzerik/salute-mapper/blob/main/SUPPORT.md
+    about: Список данных для диагностики и правила обращения.

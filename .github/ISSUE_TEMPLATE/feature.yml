@@ -1,0 +1,23 @@
+name: Предложение
+description: Предложить изменение API или новый сценарий использования
+title: "[feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Для уязвимостей используйте [закрытый отчёт](https://github.com/dzerik/salute-mapper/security/advisories/new).
+        Замените названия комнат, координаты, серийные номера, MAC, IP и идентификаторы реестра. Достаточно синтетического состояния и набора доступных функций.
+  - type: textarea
+    id: details-0
+    attributes:
+      label: Какую задачу хотите решить
+      description: "Опишите ограничение и приведите пример без реальных данных."
+    validations:
+      required: true
+  - type: textarea
+    id: details-1
+    attributes:
+      label: Предлагаемое поведение
+      description: "Укажите ожидаемый результат и влияние на существующий код."
+    validations:
+      required: true

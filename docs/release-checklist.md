@@ -1,0 +1,26 @@
+# Проверка готовности к публикации
+
+Локально можно проверить файлы и сборку. Настройки GitHub и PyPI сверяйте в каждом проекте после его создания.
+
+## Репозиторий и сообщество
+
+- [ ] Добавьте описание проекта, пример установки и минимальный сценарий в `README.md`. Проверьте `LICENSE`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md` и шаблон PR. Для публичного проекта сверьте рекомендации в [Community Standards](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/about-community-profiles-for-public-repositories) и [список файлов сообщества](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file).
+- [ ] Откройте форму новой задачи. GitHub распознаёт формы `.github/ISSUE_TEMPLATE/*.yml` с полями `name` и `description`. Для сообщений об уязвимостях укажите в `SECURITY.md` доступный приватный канал. [Рекомендации GitHub](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/about-community-profiles-for-public-repositories).
+
+## Зависимости и CI
+
+- [ ] В `.github/dependabot.yml` задайте график [обновлений версий](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-version-updates) для `uv` и `github-actions`. Если инструменты CI вынесены в отдельный `requirements.txt`, добавьте `pip` для его каталога. Сверьте [поддерживаемые экосистемы](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories). В настройках репозитория отдельно проверьте граф зависимостей, оповещения Dependabot и [автоматические исправления](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates).
+- [ ] Проверьте доступность [сканирования секретов и защиты при отправке](https://docs.github.com/en/code-security/getting-started/quickstart-for-securing-your-repository). Выберите один режим CodeQL для Python и GitHub Actions. [Стандартная настройка CodeQL](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configure-code-scanning) отключает ранее настроенный собственный workflow CodeQL.
+- [ ] Выдавайте заданиям минимальные разрешения. Закрепляйте сторонние действия полным SHA коммита из исходного репозитория. В PR проверяйте изменения зависимостей через [Dependency Review](https://docs.github.com/en/actions/reference/security/secure-use). Проверяйте разрешённые версии прямых и транзитивных зависимостей с помощью [pip-audit](https://github.com/pypa/pip-audit). Охват аудита зависит от опубликованных сведений об уязвимостях.
+
+## Сборка
+
+- [ ] В `pyproject.toml` сверьте имя, версию, диапазон Python, зависимости, группы дополнительных возможностей, README и ссылки. Укажите выражение SPDX в `license` и шаблоны существующих файлов в `license-files`. Сохраните уведомления исходных авторов и проверьте оба архива, включая `LICENSE.sboom` у `salute-client`. Устаревшие классификаторы `License ::` уберите. См. [руководство PyPA](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) и [PEP 639](https://peps.python.org/pep-0639/).
+- [ ] Соберите новую пару архивов командой [`python -m build`](https://build.pypa.io/en/stable/how-to/basic-usage.html). Проверьте отображение описания через [`python -m twine check --strict dist/*`](https://twine.readthedocs.io/en/stable/#twine-check). Установите wheel и sdist по отдельности в чистые окружения, выполните [`python -m pip check`](https://pip.pypa.io/en/stable/cli/pip_check/) и пример из README вне рабочего каталога.
+- [ ] Перед выпуском `salute-mapper` и `salute-mqtt-client` убедитесь, что требуемая версия `salute-c2c-spec` устанавливается из целевого индекса без соседнего репозитория. Повторите проверку с пятью пакетами в одном окружении.
+
+## Выпуск
+
+- [ ] Для нового имени создайте [отложенного издателя PyPI](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/). Имя остаётся доступным другим пользователям до первой публикации. Для существующего пакета [добавьте издателя в настройках проекта](https://docs.pypi.org/trusted-publishers/adding-a-publisher/). Сверьте владельца, репозиторий, имя файла workflow и защищённое окружение `pypi`.
+- [ ] Убедитесь, что тег соответствует версии в собранных архивах и записи в `CHANGELOG.md`. Передавайте проверенные артефакты из [отдельного задания сборки](https://packaging.python.org/en/latest/guides/publishing-package-distribution-releases-using-github-actions-ci-cd-workflows/) в задание публикации. Для [Trusted Publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/) достаточно выдать `id-token: write` заданию публикации. Долгоживущий токен PyPI для этого не нужен.
+- [ ] После выпуска сверьте оба файла и сведения об издателе на PyPI. При Trusted Publishing действие [`pypa/gh-action-pypi-publish`](https://docs.pypi.org/attestations/producing-attestations/) по умолчанию создаёт подписанные подтверждения для файлов. [PyPI различает](https://docs.pypi.org/attestations/) подтверждение личности издателя и сведения о происхождении сборки SLSA.

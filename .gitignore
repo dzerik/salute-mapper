@@ -14,3 +14,13 @@ dist/
 *.iml
 
 schemas/sber_page_hashes.json
+
+# Local credentials and tool output
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+coverage.xml
+.DS_Store
