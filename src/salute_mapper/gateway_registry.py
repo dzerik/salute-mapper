@@ -1065,3 +1065,46 @@ CATEGORIES: dict[str, CategoryRule] = {
         "binary_sensor", consumed_features=frozenset({"online"}), device_class="connectivity"
     ),
 }
+
+# Observed in Gateway reported_state. Recognition is independent of entity
+# discovery and write support. Match the wire spelling, including StarOS case.
+_REPORTED_ONLY = {
+    "category_override",
+    "hvac_temp_set_float",
+    "max_water_leak_state",
+    "scene_brightness",
+    "staros_LedBrightness",
+    "staros_add_new_zigbee_device",
+    "staros_assistant_voice_mode_enabled",
+    "staros_audio_room_correction",
+    "staros_autoVolumeControlEnabled",
+    "staros_bluetooth",
+    "staros_buttonHome",
+    "staros_disable_led_display",
+    "staros_enableAutoLedBrightness",
+    "staros_enable_child_voice_explicit",
+    "staros_equalizer",
+    "staros_led_equalizer_duration",
+    "staros_led_light_show_on",
+    "staros_morningShow",
+    "staros_multi_profile",
+    "staros_navigation",
+    "staros_playback",
+    "staros_playlist_transfer",
+    "staros_smartHome",
+    "staros_spotterSettings",
+    "staros_switchTracks",
+    "staros_uiToggleSwitcher",
+    "staros_volume",
+    "tg_water_leak_state",
+    "use_controller_wifi",
+}
+
+KNOWN_REPORTED_KEYS: frozenset[str] = frozenset(
+    {
+        *ATTRIBUTES,
+        *FEATURES,
+        *_REPORTED_ONLY,
+        *(key for category in CATEGORIES.values() for key in category.consumed_features),
+    }
+)

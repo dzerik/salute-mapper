@@ -115,3 +115,15 @@ def test_gateway_uses_declared_wire_types_and_preserves_command_order():
     assert commands.tv_custom_key(device_id="a", key="ok") == [("custom_key", "ENUM", "ok")]
     assert commands.tv_direction(device_id="a", direction="up") == [("direction", "ENUM", "up")]
     assert commands.tv_volume_step(device_id="a", direction="+") == [("direction", "ENUM", "+")]
+
+
+def test_reported_keys_cover_gateway_and_preserve_unmapped_features():
+    known = registry.KNOWN_REPORTED_KEYS
+    assert registry.ATTRIBUTES.keys() <= known
+    assert registry.FEATURES.keys() <= known
+    for category in registry.CATEGORIES.values():
+        assert category.consumed_features <= known
+    assert {"hvac_temp_set_float", "category_override", "staros_switchTracks"} <= known
+    assert "staros_switchtracks" not in known
+    assert "staros_new_feature" not in known
+    assert "staros_switchTracks" not in registry.FEATURES
