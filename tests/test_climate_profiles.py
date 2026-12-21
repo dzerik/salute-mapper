@@ -153,3 +153,16 @@ def test_native_ac_step_is_respected_in_both_directions():
 def test_gateway_rejects_unrepresentable_steps(step):
     with pytest.raises(ValueError, match="integer grid"):
         ClimateConfig(16, 30, step).profile()
+
+
+def test_gateway_integer_temperature_legacy_contract():
+    from salute_mapper.gateway_commands import GatewayCommands
+
+    config = climate_config_for("hvac_ac")
+    assert config.profile().limits["target_temperature"] == (16, 30, 1)
+    commands = GatewayCommands(tuple, lambda k, v: (k, v), tuple, ValueError)
+    assert commands.climate_set_temperature(device_id="ac", temperature=22.0, config=config) == [
+        ("hvac_temp_set", 22)
+    ]
+    with pytest.raises(ValueError):
+        commands.climate_set_temperature(device_id="ac", temperature=22.5, config=config)

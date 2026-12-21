@@ -1,6 +1,6 @@
 [project]
 name = "salute-mapper"
-version = "1.0.1"
+version = "1.0.2"
 description = "Bidirectional mapping of Sber smart home devices, states and commands for Home Assistant"
 readme = "README.md"
 requires-python = ">=3.13"
