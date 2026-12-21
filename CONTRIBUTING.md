@@ -7,7 +7,7 @@
 ## Локальная проверка
 
 Нужны Git, Python 3.13+ и [uv](https://docs.astral.sh/uv/).
-Сначала клонируйте [salute-c2c-spec](https://github.com/dzerik/salute-c2c-spec) версии 0.2.2 в соседний каталог `../salute-c2c-spec`. Точный коммит закреплён в CI.
+Для `uv` нужен доступ к GitHub при первой установке. Ревизия `salute-c2c-spec` 0.2.2 закреплена в `pyproject.toml`, `uv.lock` и CI. При обновлении меняйте их совместно.
 
 ```bash
 uv sync --locked --all-extras

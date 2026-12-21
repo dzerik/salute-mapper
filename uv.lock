@@ -410,24 +410,11 @@ wheels = [
 [[package]]
 name = "salute-c2c-spec"
 version = "0.2.2"
-source = { directory = "../salute-c2c-spec" }
-
-[package.metadata]
-requires-dist = [{ name = "pydantic", marker = "extra == 'models'", specifier = ">=2,<3" }]
-provides-extras = ["models"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "coverage", specifier = ">=7" },
-    { name = "mypy", specifier = ">=1.17" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "pyyaml", specifier = ">=6" },
-    { name = "ruff", specifier = ">=0.12" },
-]
+source = { git = "https://github.com/dzerik/salute-c2c-spec.git?rev=0c263d869846734872e4397070faf3f70ffd9c1e#0c263d869846734872e4397070faf3f70ffd9c1e" }
 
 [[package]]
 name = "salute-mapper"
-version = "1.2.2"
+version = "1.2.3"
 source = { editable = "." }
 dependencies = [
     { name = "salute-c2c-spec" },
@@ -442,7 +429,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "salute-c2c-spec", directory = "../salute-c2c-spec" }]
+requires-dist = [{ name = "salute-c2c-spec", git = "https://github.com/dzerik/salute-c2c-spec.git?rev=0c263d869846734872e4397070faf3f70ffd9c1e" }]
 
 [package.metadata.requires-dev]
 dev = [

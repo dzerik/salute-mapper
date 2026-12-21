@@ -27,7 +27,7 @@ python -c "import salute_mapper"
 
 ## Быстрый старт
 
-Для локальной разработки расположите `salute-c2c-spec` рядом с этим каталогом. Из корня проекта установите зависимости разработки и запустите [пример](https://github.com/dzerik/salute-mapper/blob/main/examples/roundtrip.py).
+Для разработки `uv` получает исходники спецификации по закреплённому коммиту. Из корня проекта установите зависимости разработки и запустите [пример](https://github.com/dzerik/salute-mapper/blob/main/examples/roundtrip.py).
 
 ```bash
 uv sync --locked --python 3.13
@@ -386,7 +386,7 @@ uv run --locked python tools/compare_projects.py --check-usage --check-catalog .
 ```bash
 uv build --wheel
 python tools/sync_integrations.py \
-  --mapper-wheel dist/salute_mapper-1.2.2-py3-none-any.whl \
+  --mapper-wheel dist/salute_mapper-1.2.3-py3-none-any.whl \
   --spec-wheel ../salute-c2c-spec/dist/salute_c2c_spec-0.2.2-py3-none-any.whl \
   --home ../ha-sberhome --bridge ../MQTT-SberGate --sboom ../sboom_ha
 ```
