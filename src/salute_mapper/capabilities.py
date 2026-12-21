@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from math import isclose, isfinite
 from typing import Any
 
 
@@ -36,15 +37,29 @@ class Capability[Plan]:
     key: str
     plan: Callable[[Any], Plan | None]
     options: tuple[str, ...] = ()
-    limits: tuple[int, int, int] | None = None
+    limits: tuple[float, float, float] | None = None
 
     def action(self, value: object) -> Plan | None:
-        """Reject commands outside the advertised vocabulary or integer grid."""
+        """Reject commands outside the advertised vocabulary or numeric grid."""
         if self.options and (not isinstance(value, str) or value not in self.options):
             return None
         if self.limits is not None:
             low, high, step = self.limits
-            if type(value) is not int or not low <= value <= high or (value - low) % step:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not low <= value <= high
+                or step <= 0
+            ):
+                return None
+            if isinstance(step, float):
+                # Decimal steps such as 0.1 are inexact in binary floating point.
+                ticks = (value - low) / step
+                if not isfinite(ticks) or not isclose(
+                    ticks, round(ticks), rel_tol=0.0, abs_tol=1e-8
+                ):
+                    return None
+            elif type(value) is not int or (value - low) % step:
                 return None
         return self.plan(value)
 
@@ -83,7 +98,7 @@ class DeviceProfile[Plan]:
         }
 
     @property
-    def limits(self) -> dict[str, tuple[int, int, int]]:
+    def limits(self) -> dict[str, tuple[float, float, float]]:
         return {p.key: p.limits for p in self.properties if p.limits is not None} | {
             c.key: c.limits for c in self.capabilities if c.limits is not None
         }

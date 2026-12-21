@@ -28,6 +28,7 @@ class GatewayCommands[T]:
     integer: Callable[[str, int], T]
     enum: Callable[[str, str], T]
     validation_error: Callable[[str], Exception] = ValueError
+    floating: Callable[[str, float], T] | None = None
 
     def _field(self, key: str, value: int | str) -> T:
         field, _, wire = command_field(key, value) or (key, "", value)
@@ -40,6 +41,10 @@ class GatewayCommands[T]:
                 attrs.append(self.boolean(field, wire))
             elif isinstance(wire, int):
                 attrs.append(self.integer(field, wire))
+            elif isinstance(wire, float):
+                if self.floating is None:
+                    raise self.validation_error(f"Missing FLOAT encoder for {field}")
+                attrs.append(self.floating(field, wire))
             else:
                 attrs.append(self.enum(field, wire))
         return attrs

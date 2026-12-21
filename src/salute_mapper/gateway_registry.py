@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .gateway_climate import FLOAT_SETPOINT
 from .gateway_openings import CoverConfig as CoverConfig
 from .gateway_openings import cover_config_for as cover_config_for
 from .gateway_values import (
@@ -188,6 +189,9 @@ ATTRIBUTES: dict[str, AttributeRule] = {
     ),
     "kitchen_water_low_level": AttributeRule(
         BoolCodec(), device_class="problem", icon="mdi:water-alert"
+    ),
+    FLOAT_SETPOINT: AttributeRule(
+        FloatCodec(), unit_of_measurement="°C", state_class="measurement"
     ),
     "hvac_temp_set": AttributeRule(
         IntegerCodec(),
@@ -868,6 +872,7 @@ FEATURES: dict[str, FeatureRule] = {
         None, AttributeRule(IntegerCodec(), state_class="measurement")
     ),
     "light_mode": FeatureRule(None, ATTRIBUTES["light_mode"]),
+    FLOAT_SETPOINT: FeatureRule(None, ATTRIBUTES[FLOAT_SETPOINT]),
     "hvac_temp_set": FeatureRule(None, AttributeRule(IntegerCodec(), state_class="measurement")),
     "hvac_work_mode": FeatureRule(None, ATTRIBUTES["hvac_work_mode"]),
     "hvac_air_flow_power": FeatureRule(None, ATTRIBUTES["hvac_air_flow_power"]),
@@ -881,6 +886,10 @@ FEATURES: dict[str, FeatureRule] = {
     "source": FeatureRule(None, ATTRIBUTES["source"]),
     "channel_int": FeatureRule(None, ATTRIBUTES["channel_int"]),
 }
+
+_CLIMATE_FEATURES = frozenset(
+    {"hvac_air_flow_power", "hvac_temp_set", FLOAT_SETPOINT, "hvac_work_mode", "on_off"}
+)
 
 CATEGORIES: dict[str, CategoryRule] = {
     "light": CategoryRule(
@@ -900,33 +909,23 @@ CATEGORIES: dict[str, CategoryRule] = {
     "kettle": CategoryRule("switch", consumed_features=frozenset({"on_off"})),
     "hvac_ac": CategoryRule(
         "climate",
-        consumed_features=frozenset(
-            {"hvac_air_flow_power", "hvac_temp_set", "hvac_work_mode", "on_off"}
-        ),
+        consumed_features=_CLIMATE_FEATURES,
     ),
     "hvac_heater": CategoryRule(
         "climate",
-        consumed_features=frozenset(
-            {"hvac_air_flow_power", "hvac_temp_set", "hvac_work_mode", "on_off"}
-        ),
+        consumed_features=_CLIMATE_FEATURES,
     ),
     "hvac_radiator": CategoryRule(
         "climate",
-        consumed_features=frozenset(
-            {"hvac_air_flow_power", "hvac_temp_set", "hvac_work_mode", "on_off"}
-        ),
+        consumed_features=_CLIMATE_FEATURES,
     ),
     "hvac_boiler": CategoryRule(
         "climate",
-        consumed_features=frozenset(
-            {"hvac_air_flow_power", "hvac_temp_set", "hvac_work_mode", "on_off"}
-        ),
+        consumed_features=_CLIMATE_FEATURES,
     ),
     "hvac_underfloor_heating": CategoryRule(
         "climate",
-        consumed_features=frozenset(
-            {"hvac_air_flow_power", "hvac_temp_set", "hvac_work_mode", "on_off"}
-        ),
+        consumed_features=_CLIMATE_FEATURES,
     ),
     "curtain": CategoryRule(
         "cover",
@@ -1070,7 +1069,6 @@ CATEGORIES: dict[str, CategoryRule] = {
 # discovery and write support. Match the wire spelling, including StarOS case.
 _REPORTED_ONLY = {
     "category_override",
-    "hvac_temp_set_float",
     "max_water_leak_state",
     "scene_brightness",
     "staros_LedBrightness",

@@ -214,7 +214,7 @@ assert valve.action("open_percentage", 37).data == {"position": 37}
 
 Для кондиционера, обогревателя, радиатора, бойлера и тёплого пола есть два источника
 возможностей. При экспорте через MQTT `ClimateSnapshot` использует данные HA.
-При импорте `ClimateConfig.profile()` учитывает категорию Gateway. Например, охлаждение
+При импорте `climate_config_for(category, device)` учитывает категорию и схему конкретного устройства Gateway. Охлаждение
 передаётся как `cooling` в C2C и как `cool` в Gateway.
 
 ```python
@@ -241,6 +241,27 @@ assert radiator.action("target_temperature", 30) == (("hvac_temp_set", 30),)
 команд MQTT у `ClimateSnapshot` есть отдельный метод `legacy_action()`. В частности,
 он принимает 21,5 °C для термоголовки с шагом 0,5 °C. В модели Салюта и в отчётах
 температура уставки остаётся целой.
+
+При импорте из Gateway передайте в `climate_config_for` второй аргумент с DTO
+или словарём устройства. Для `hvac_temp_set_float` профиль использует границы
+и шаг из `float_values.range`. При отсутствии шага применяется 0,1 °C,
+при отсутствии диапазона сохраняются границы категории. Показание из
+`reported_state` имеет приоритет над сохранённой командой из `desired_state`.
+Если заявлен только `hvac_temp_set`, действует прежняя целочисленная шкала.
+
+```python
+device = {"attributes": [{
+    "key": "hvac_temp_set_float",
+    "type": "FLOAT",
+    "float_values": {"range": {"min": 16, "max": 32, "step": 0.5}},
+}]}
+profile = climate_config_for("hvac_ac", device).profile()
+assert profile.action("target_temperature", 21.5) == (("hvac_temp_set_float", 21.5),)
+assert profile.action("target_temperature", 21.1) is None
+```
+
+При создании `GatewayCommands` укажите `floating` для записи значений типа
+`FLOAT`. Если обработчик отсутствует, дробная команда отклоняется до отправки.
 
 ### Освещение
 

@@ -166,3 +166,100 @@ def test_gateway_integer_temperature_legacy_contract():
     ]
     with pytest.raises(ValueError):
         commands.climate_set_temperature(device_id="ac", temperature=22.5, config=config)
+
+
+def test_gateway_float_setpoint_uses_report_and_device_limits():
+    device = {
+        "attributes": [
+            {
+                "key": "hvac_temp_set_float",
+                "type": "FLOAT",
+                "float_values": {"range": {"min": 16, "max": 32}},
+            }
+        ],
+        "desired_state": [
+            {"key": "hvac_temp_set_float", "type": "FLOAT", "float_value": 16},
+        ],
+        "reported_state": [
+            {"key": "hvac_temp_set_float", "type": "FLOAT", "float_value": 25.3},
+            {"key": "temperature", "type": "FLOAT", "float_value": 23.2},
+        ],
+    }
+    config = climate_config_for("hvac_ac", device)
+    assert config.profile().limits["target_temperature"] == (16.0, 32.0, 0.1)
+    assert config.read_device(device)["target_temperature"] == 25.3
+    assert config.read_device(device)["current_temperature"] == 23.2
+    assert config.profile().action("target_temperature", 25.3) == (("hvac_temp_set_float", 25.3),)
+    assert climate_config_for("hvac_ac").target_temp_key == "hvac_temp_set"
+
+
+def test_gateway_float_commands_use_typed_field_and_validate_before_dispatch():
+    from salute_mapper.gateway_commands import GatewayCommands
+
+    config = ClimateConfig(16.25, 32.25, 0.5, target_temp_key="hvac_temp_set_float")
+    sent = []
+
+    def encode(key, value):
+        assert type(value) is float
+        sent.append((key, value))
+        return value
+
+    commands = GatewayCommands(tuple, tuple, tuple, floating=encode)
+    assert commands.climate_set_temperature(device_id="ac", temperature=21.75, config=config) == [
+        21.75
+    ]
+    for bad in (True, "21.75", 21.5, 15.75, 32.75, float("inf"), float("nan")):
+        with pytest.raises(ValueError):
+            commands.climate_set_temperature(device_id="ac", temperature=bad, config=config)
+    assert sent == [("hvac_temp_set_float", 21.75)]
+    with pytest.raises(ValueError, match="FLOAT"):
+        GatewayCommands(tuple, tuple, tuple).climate_set_temperature(
+            device_id="ac", temperature=21.75, config=config
+        )
+
+
+def test_float_wire_type_is_preserved_for_whole_numbers():
+    from salute_mapper.gateway_commands import GatewayCommands
+
+    commands = GatewayCommands(tuple, tuple, tuple, floating=lambda key, value: (key, type(value)))
+    config = ClimateConfig(16, 32, 1, target_temp_key="hvac_temp_set_float")
+    assert commands.climate_set_temperature(device_id="ac", temperature=21.0, config=config) == [
+        ("hvac_temp_set_float", float)
+    ]
+
+
+@pytest.mark.parametrize("source", ["reported_state", "desired_state"])
+def test_gateway_infers_fractional_target_from_state_without_schema(source):
+    device = {source: [{"key": "hvac_temp_set_float", "type": "FLOAT", "float_value": 21.3}]}
+    config = climate_config_for("hvac_ac", device)
+    assert config.profile().limits["target_temperature"] == (16.0, 30.0, 0.1)
+    assert config.read_device(device)["target_temperature"] == 21.3
+
+
+def test_gateway_uses_declared_integer_key_even_with_stale_float_state():
+    device = {
+        "attributes": [{"key": "hvac_temp_set", "type": "INTEGER"}],
+        "reported_state": [{"key": "hvac_temp_set_float", "type": "FLOAT", "float_value": 21.5}],
+        "desired_state": [{"key": "hvac_temp_set", "type": "INTEGER", "integer_value": 20}],
+    }
+    config = climate_config_for("hvac_ac", device)
+    assert config.read_device(device)["target_temperature"] == 20
+    assert config.profile().action("target_temperature", 21.5) is None
+
+
+def test_gateway_climate_recognizes_explicit_step_and_ignores_invalid_metadata():
+    key = "hvac_temp_set_float"
+    bounds = {"min": 16.25, "max": 27.75, "step": 0.25}
+    feature = {"type": "FLOAT", "key": key, "float_values": {"range": bounds}}
+    device = {"attributes": [feature]}
+    config = climate_config_for("hvac_ac", device)
+    assert config.profile().limits["target_temperature"] == (16.25, 27.75, 0.25)
+    assert config.profile().action("target_temperature", 27.75) == ((key, 27.75),)
+    bounds.update(min=0, max=0, step=0)
+    assert climate_config_for("hvac_ac", device).profile().limits["target_temperature"] == (
+        16,
+        30,
+        0.1,
+    )
+    feature["type"] = "BOOL"
+    assert climate_config_for("hvac_ac", device).target_temp_key == "hvac_temp_set"

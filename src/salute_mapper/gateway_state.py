@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .discovery import EPOCH_PREFIXES
-from .gateway_climate import climate_config_for
+from .gateway_climate import FLOAT_SETPOINT, climate_config_for
 from .gateway_openings import cover_state as cover_state
 from .gateway_openings import gateway_opening_profile
 from .gateway_profiles import primary_profile
@@ -75,12 +75,16 @@ def merge_readings(
         key = item.key
         if not key or (category == "sber_speaker" and key == "position"):
             continue
+        if key == FLOAT_SETPOINT and values.get(key) is not None:
+            continue
         if not fresh_desired(item.last_sync, timestamps.get(key)):
             continue
         value = normalize_value(item, declared.get(key))
         if key == "on_off":
             assumed = not isinstance(values.get(key), bool) or values.get(key) != value
         values[key] = value
+    if "hvac_temp_set" in declared and FLOAT_SETPOINT not in declared:
+        values.pop(FLOAT_SETPOINT, None)
     return values, assumed
 
 
@@ -111,7 +115,9 @@ def primary_state(
         assert config is not None
         readings = config.profile(values).read()
         attrs: dict[str, Any] = {}
-        if (target := readings.get("target_temperature")) is not None:
+        if (target := values.get(FLOAT_SETPOINT)) is not None:
+            attrs["temperature"] = ATTRIBUTES[FLOAT_SETPOINT].codec.to_ha(target)
+        elif (target := readings.get("target_temperature")) is not None:
             attrs["temperature"] = int(target)
         if (current := readings.get("current_temperature")) is not None:
             attrs["current_temperature"] = ATTRIBUTES["temperature"].codec.to_ha(current)

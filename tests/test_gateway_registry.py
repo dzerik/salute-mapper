@@ -7,8 +7,8 @@ from salute_mapper.gateway_state import cover_state, primary_state, select_featu
 
 def test_registry_covers_both_legacy_and_gateway_only_keys():
     assert set(registry.CATEGORIES) == set(CATEGORY_TO_HA_PLATFORMS)
-    assert len(registry.FEATURES) == 104
-    assert len(registry.ATTRIBUTES) == 86
+    assert len(registry.FEATURES) == 105
+    assert len(registry.ATTRIBUTES) == 87
     assert registry.ATTRIBUTES["cur_voltage"].codec.to_ha("231.5") == 231.5
     assert registry.FEATURES["cur_voltage"].attribute.codec.to_ha(231.5) == 231
     assert registry.ATTRIBUTES["cur_current"].codec.to_ha(1250) == 1.25

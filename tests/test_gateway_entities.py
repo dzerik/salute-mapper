@@ -341,3 +341,38 @@ def test_full_device_projects_every_applicable_feature_once(category):
                 assert spec.platform in platforms
         else:
             assert f"probe_{key}" not in by_id
+
+
+def test_gateway_climate_entity_keeps_fractional_setpoint_on_the_main_entity():
+    key = "hvac_temp_set_float"
+    device = {
+        "id": "ac",
+        "image_set_type": "hvac_ac",
+        "attributes": [{"key": key, "type": "FLOAT"}],
+        "reported_state": [
+            {"key": "on_off", "type": "BOOL", "bool_value": True},
+            {"key": key, "type": "FLOAT", "float_value": 23.75, "integer_value": 0},
+        ],
+        "desired_state": [
+            {"key": key, "type": "FLOAT", "float_value": 16, "last_sync": "2026-12-01"},
+        ],
+    }
+    entities = map_device_to_entities(device)
+    assert len(entities) == 1
+    assert entities[0].platform == "climate"
+    assert entities[0].attributes["temperature"] == 23.75
+    assert key in CATEGORIES["hvac_ac"].consumed_features
+    assert FEATURES[key].attribute.codec.to_ha(23.75) == 23.75
+
+
+def test_gateway_legacy_projection_ignores_stale_float_after_switch_to_integer():
+    device = {
+        "id": "ac",
+        "image_set_type": "hvac_ac",
+        "attributes": [{"key": "hvac_temp_set", "type": "INTEGER"}],
+        "reported_state": [
+            {"key": "hvac_temp_set", "type": "INTEGER", "integer_value": 20},
+            {"key": "hvac_temp_set_float", "type": "FLOAT", "float_value": 23.75},
+        ],
+    }
+    assert map_device_to_entities(device)[0].attributes["temperature"] == 20

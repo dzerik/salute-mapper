@@ -409,7 +409,7 @@ wheels = [
 
 [[package]]
 name = "salute-mapper"
-version = "1.0.2"
+version = "1.1.0"
 source = { editable = "." }
 
 [package.dev-dependencies]

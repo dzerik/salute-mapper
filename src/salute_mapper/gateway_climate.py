@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from math import isfinite
 from typing import Any
 
 from .capabilities import Capability, DeviceProfile, Property
-from .records import desired_value, reported_value
+from .records import desired_value, field, reported_value
 
-type ClimatePlan = tuple[tuple[str, bool | int | str], ...]
+type ClimatePlan = tuple[tuple[str, bool | int | float | str], ...]
+
+FLOAT_SETPOINT = "hvac_temp_set_float"
+_DEFAULT_FLOAT_STEP = 0.1
 
 
 @dataclass(slots=True, frozen=True)
@@ -29,11 +33,16 @@ class ClimateConfig:
     hvac_modes_key: str = "hvac_work_mode"
 
     def read_device(self, device: object) -> dict[str, Any]:
-        """Resolve the setpoints and mode from desired state, the thermometer from reports."""
+        """Read confirmed float targets and measurements, keeping legacy desired controls."""
         values = {
             key: desired_value(device, key)
             for key in ("on_off", self.target_temp_key, self.fan_mode_key, self.hvac_modes_key)
         }
+        if self.target_temp_key == FLOAT_SETPOINT:
+            # Gateway can keep the initial minimum in desired_state.
+            confirmed = reported_value(device, FLOAT_SETPOINT)
+            if confirmed is not None:
+                values[FLOAT_SETPOINT] = confirmed
         values[self.current_temp_key] = reported_value(device, self.current_temp_key)
         return self.profile(values).read()
 
@@ -55,15 +64,25 @@ class ClimateConfig:
                 return (("on_off", power),)
             return (("on_off", power), (self.hvac_modes_key, wire))
 
-        if self.step <= 0 or any(int(v) != v for v in (self.min_temp, self.max_temp, self.step)):
-            raise ValueError("Gateway temperatures require an integer grid with a positive step")
+        bounds = self.min_temp, self.max_temp, self.step
+        if not all(map(isfinite, bounds)) or self.min_temp >= self.max_temp or self.step <= 0:
+            raise ValueError("Gateway temperatures require a valid integer grid or float range")
+        floating = self.target_temp_key == FLOAT_SETPOINT
+        if floating:
+            limits = (float(self.min_temp), float(self.max_temp), float(self.step))
+        else:
+            if any(int(v) != v for v in bounds):
+                raise ValueError(
+                    "Gateway temperatures require an integer grid with a positive step"
+                )
+            limits = (int(self.min_temp), int(self.max_temp), int(self.step))
         controls: list[Capability[ClimatePlan]] = [
             Capability("on_off", lambda v: (("on_off", v),) if isinstance(v, bool) else None),
             Capability("hvac_mode", set_mode, options=("off", *active)),
             Capability(
                 "target_temperature",
-                lambda v: ((self.target_temp_key, v),),
-                limits=(int(self.min_temp), int(self.max_temp), int(self.step)),
+                lambda v: ((self.target_temp_key, float(v) if floating else v),),
+                limits=limits,
             ),
         ]
         readings = [
@@ -103,8 +122,41 @@ _CONFIGS: dict[str, ClimateConfig] = {
 }
 
 
-def climate_config_for(category: str) -> ClimateConfig | None:
-    return _CONFIGS.get(category)
+def _finite_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value)
+
+
+def climate_config_for(category: str, device: object | None = None) -> ClimateConfig | None:
+    """Bind the category defaults to the setpoint advertised by one Gateway device."""
+    config = _CONFIGS.get(category)
+    if config is None or device is None:
+        return config
+
+    # An explicit integer declaration takes precedence over stale state.
+    # Older snapshots sometimes include state only, without attributes.
+    for source in ("attributes", "reported_state", "desired_state"):
+        keys = {field(row, "key"): row for row in field(device, source) or ()}
+        if FLOAT_SETPOINT in keys:
+            feature = keys[FLOAT_SETPOINT]
+            if field(feature, "type") not in (None, "FLOAT"):
+                return config
+            break
+        if source == "attributes" and config.target_temp_key in keys:
+            return config
+    else:
+        return config
+
+    limits = field(field(feature, "float_values"), "range")
+    low, high, step = (field(limits, key) for key in ("min", "max", "step"))
+    if not (_finite_number(low) and _finite_number(high) and low < high):
+        low, high = config.min_temp, config.max_temp
+    return replace(
+        config,
+        target_temp_key=FLOAT_SETPOINT,
+        min_temp=low,
+        max_temp=high,
+        step=step if _finite_number(step) and step > 0 else _DEFAULT_FLOAT_STEP,
+    )
 
 
 def normalize_mode(mode: str) -> str:

@@ -9,7 +9,7 @@ from .capabilities import Capability, DeviceProfile, Property
 from .gateway_registry import ATTRIBUTES, CATEGORIES, FEATURES, FeatureRule
 from .media import TV_SOURCES, volume_percent
 
-type Plan = tuple[tuple[str, bool | str | int], ...]
+type Plan = tuple[tuple[str, bool | str | int | float], ...]
 
 _VOLUME_STEP_KEY = "direction"
 VACUUM_ACTIONS = ("start", "pause", "stop", "return_to_base", "locate")
