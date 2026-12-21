@@ -5,13 +5,13 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from . import CATEGORIES
 from .categories import IMAGE_TYPE_MAP
 from .products import PRODUCTS as _PRODUCTS
 from .products import product_name
 from .records import field as _get
 from .records import stereo_source as _stereo_source
 from .records import text as _text
-from .spec import CATEGORIES
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,10 +1,10 @@
 [project]
 name = "salute-mapper"
-version = "1.2.0"
+version = "1.2.1"
 description = "Bidirectional mapping of Sber smart home devices, states and commands for Home Assistant"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = ["salute-c2c-spec==0.2.0"]
+dependencies = ["salute-c2c-spec==0.2.1"]
 
 [tool.uv.sources]
 salute-c2c-spec = {path = "../salute-c2c-spec"}

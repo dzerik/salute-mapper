@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from . import ranges
 from .capabilities import Capability, DeviceProfile, Property, ServiceCall
 from .modes import (
     HA_TO_SBER_SWING,
@@ -21,7 +22,6 @@ from .modes import (
     work_state,
     work_values,
 )
-from .ranges import clamp_to_bounds, documented_bounds, documented_integer_bounds
 
 CLIMATE_COMMANDS = (
     "on_off",
@@ -58,7 +58,7 @@ class Setpoint:
 
     def grid(self) -> tuple[int, int, int] | None:
         """Intersect the device grid with documented temperatures in whole degrees."""
-        low, high = documented_integer_bounds(
+        low, high = ranges.documented_integer_bounds(
             self.category,
             "hvac_temp_set",
             self.minimum,
@@ -83,7 +83,7 @@ class Setpoint:
         low, high, step = grid
         if target is None:
             target = current if current is not None and math.isfinite(current) else low
-        value = clamp_to_bounds(target, (low, high))
+        value = ranges.clamp_to_bounds(target, (low, high))
         if step > 1:
             return low + min(round((value - low) / step), (high - low) // step) * step
         return round(value)
@@ -209,8 +209,8 @@ class ClimateSnapshot:
                 active = work_state(self.mode, None)
             add_mode("hvac_work_mode", active)
             if self.humidity is not None:
-                bounds = documented_bounds(category, "hvac_humidity_set")
-                target = round(clamp_to_bounds(float(self.humidity), bounds))
+                bounds = ranges.documented_bounds(category, "hvac_humidity_set")
+                target = round(ranges.clamp_to_bounds(float(self.humidity), bounds))
                 controls.append(
                     Capability(
                         "hvac_humidity_set",
@@ -241,23 +241,23 @@ class ClimateSnapshot:
             if category in HEATING_CATEGORIES:
                 if not self.setpoint.accepts(temp) or self.setpoint.grid() is None:
                     return None
-                bounds = documented_bounds(category, key)
+                bounds = ranges.documented_bounds(category, key)
                 if bounds and not bounds[0] <= temp <= bounds[1]:
                     return None
             else:
                 # Legacy AC commands still produce a service call at the nearest limit.
                 # Old boilers can accept values below the default model minimum of 25.
-                bounds = documented_bounds(category, key)
+                bounds = ranges.documented_bounds(category, key)
                 if category == "hvac_ac" and (grid := self.setpoint.grid()):
                     bounds = (grid[0], grid[1])
-                temp = clamp_to_bounds(temp, bounds)
+                temp = ranges.clamp_to_bounds(temp, bounds)
                 if self.setpoint.step and not self.setpoint.accepts(temp):
                     return None
             return ServiceCall(self.domain, "set_temperature", self.setpoint.data(temp))
         if key == "hvac_humidity_set" and type(value) is int:
             if self.humidity is not None:
-                bounds = documented_bounds(self.setpoint.category, key)
-                value = round(clamp_to_bounds(value, bounds))
+                bounds = ranges.documented_bounds(self.setpoint.category, key)
+                value = round(ranges.clamp_to_bounds(value, bounds))
             return ServiceCall(self.domain, "set_humidity", {"humidity": value})
         if key == "hvac_night_mode" and type(value) is bool:
             return self._night(value)

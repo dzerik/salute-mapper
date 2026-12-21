@@ -19,9 +19,9 @@ import sys
 executed = set()
 def record(frame, event, arg):
     if event == "call":
-        module = frame.f_globals.get("__name__", "").rsplit(".", 1)[-1]
-        if module.startswith("_mapper_"):
-            executed.add(module[8:] + "." + frame.f_code.co_qualname)
+        module = frame.f_globals.get("__name__", "")
+        if "._salute_mapper." in module:
+            executed.add(module.rsplit(".", 1)[-1] + "." + frame.f_code.co_qualname)
 sys.setprofile(record)
 """
 
@@ -31,17 +31,17 @@ import json
 from homeassistant.components.climate import HVACMode
 from custom_components.sberhome._salute_client.home.dto import DeviceDto
 from custom_components.sberhome._salute_client.home.dto.settings import SettingScreenDto
-from custom_components.sberhome._mapper_records import index_pairs
+from custom_components.sberhome._salute_mapper.records import index_pairs
 from custom_components.sberhome.adapters.staros import map_settings_screen_to_entities
 from custom_components.sberhome.adapters.entities import map_device_to_entities
 from custom_components.sberhome.adapters.commands import commands,build_light_command
 from custom_components.sberhome.adapters.platforms import climate_state_from_dto
-from custom_components.sberhome._mapper_categories import resolve_category
-from custom_components.sberhome._mapper_gateway_climate import climate_config_for
-from custom_components.sberhome._mapper_gateway_light import (
+from custom_components.sberhome._salute_mapper.categories import resolve_category
+from custom_components.sberhome._salute_mapper.gateway_climate import climate_config_for
+from custom_components.sberhome._salute_mapper.gateway_light import (
     LightConfig,light_config_from_device,light_state_from_device
 )
-from custom_components.sberhome._mapper_gateway_openings import cover_state_from_device
+from custom_components.sberhome._salute_mapper.gateway_openings import cover_state_from_device
 
 """
     + TRACE
@@ -106,7 +106,7 @@ BRIDGE = (
 import json
 from tests.hacs.test_devices_climate import ENTITY_DATA as ac_data,ClimateEntity,_make_ha_state as climate
 from tests.hacs.test_devices_light import ENTITY_DATA as lamp_data,LightEntity,_make_ha_state as light
-from custom_components.sber_mqtt_bridge import _generated
+from custom_components.sber_mqtt_bridge._salute_c2c_spec import _generated
 from custom_components.sber_mqtt_bridge.devices.utils.electrical import to_sber_energy_value
 from custom_components.sber_mqtt_bridge.devices.fan_speed_mixin import _percentage_to_sber_speed
 from custom_components.sber_mqtt_bridge.devices.sensor_temp import _to_mmhg

@@ -1,5 +1,7 @@
 """Shared models for Sber and Home Assistant."""
 
+from salute_c2c_spec import tables as tables
+
 from .models import HSV as HSV
 from .models import Device as Device
 from .models import FanModes as FanModes

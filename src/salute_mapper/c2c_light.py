@@ -6,8 +6,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from math import isfinite
 
-from salute_c2c_spec import tables
-
+from . import tables
 from .capabilities import Capability, DeviceProfile, Property, ServiceCall
 
 type Bounds = tuple[int, int]

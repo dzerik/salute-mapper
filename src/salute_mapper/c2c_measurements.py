@@ -6,7 +6,7 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
-from salute_c2c_spec import tables
+from . import tables
 
 FAHRENHEIT_UNIT = "°F"
 """HA ``unit_of_measurement`` string that triggers the °F → °C conversion."""
