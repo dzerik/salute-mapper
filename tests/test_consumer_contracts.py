@@ -64,7 +64,8 @@ def test_comparison_detects_a_bypassed_mapper():
 def test_generated_catalog_detects_an_omitted_table():
     import json
 
-    from salute_mapper import _generated
+    from salute_c2c_spec import tables as _generated
+
     from tools.compare_projects import check_catalog
 
     catalog = json.loads(

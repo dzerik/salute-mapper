@@ -6,7 +6,9 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from salute_mapper import HSV, Device, Feature, HVACMode, _generated
+from salute_c2c_spec import tables as _generated
+
+from salute_mapper import HSV, Device, Feature, HVACMode
 from salute_mapper.codecs import C2CCodec, GatewayCodec, LightScale
 from salute_mapper.ha import HomeAssistantMapper
 

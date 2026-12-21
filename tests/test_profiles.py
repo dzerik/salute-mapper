@@ -101,11 +101,9 @@ def test_conditional_and_limits():
 
 def test_every_reference_example_decodes_without_changing_key():
     import json
-    from pathlib import Path
+    from importlib.resources import files
 
-    snapshot = json.loads(
-        (Path(__file__).parents[1] / "schemas" / "sber_full_spec.json").read_text()
-    )
+    snapshot = json.loads(files("salute_c2c_spec").joinpath("sber_full_spec.json").read_text())
     for key, function in snapshot["functions"].items():
         device = Device.for_category(function["used_in_categories"][0])
         codec = C2CCodec(device)

@@ -6,7 +6,7 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
-from ._generated.reference_values import FEATURE_RANGES
+from salute_c2c_spec import tables
 
 FAHRENHEIT_UNIT = "°F"
 """HA ``unit_of_measurement`` string that triggers the °F → °C conversion."""
@@ -135,5 +135,5 @@ def to_mmhg(raw: Any, attrs: Mapping[str, Any]) -> int | None:
         value *= PRESSURE_TO_MMHG[unit]
     elif _HPA_HEURISTIC_RANGE[0] <= value <= _HPA_HEURISTIC_RANGE[1]:
         value *= PRESSURE_TO_MMHG["hpa"]
-    low, high = FEATURE_RANGES["air_pressure"]
+    low, high = tables.FEATURE_RANGES["air_pressure"]
     return int(max(low, min(high, round(value))))

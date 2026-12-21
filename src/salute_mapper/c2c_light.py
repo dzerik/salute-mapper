@@ -6,7 +6,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from math import isfinite
 
-from ._generated.value_envelope import COLOUR_COMPONENT_RANGES
+from salute_c2c_spec import tables
+
 from .capabilities import Capability, DeviceProfile, Property, ServiceCall
 
 type Bounds = tuple[int, int]
@@ -20,13 +21,13 @@ HA_SATURATION_RANGE: tuple[float, float] = (0.0, 100.0)
 HA_BRIGHTNESS_RANGE: tuple[float, float] = (0.0, 255.0)
 """Home Assistant brightness scale (``brightness`` attribute)."""
 
-SBER_HUE_RANGE: tuple[int, int] = COLOUR_COMPONENT_RANGES["h"]
+SBER_HUE_RANGE: tuple[int, int] = tables.COLOUR_COMPONENT_RANGES["h"]
 """Documented inclusive bounds of ``colour_value.h``."""
 
-SBER_SATURATION_RANGE: tuple[int, int] = COLOUR_COMPONENT_RANGES["s"]
+SBER_SATURATION_RANGE: tuple[int, int] = tables.COLOUR_COMPONENT_RANGES["s"]
 """Documented inclusive bounds of ``colour_value.s``."""
 
-SBER_VALUE_RANGE: tuple[int, int] = COLOUR_COMPONENT_RANGES["v"]
+SBER_VALUE_RANGE: tuple[int, int] = tables.COLOUR_COMPONENT_RANGES["v"]
 """Documented inclusive bounds of ``colour_value.v``.
 
 Its floor is **not** zero: Sber documents ``v`` as starting at 100, so
