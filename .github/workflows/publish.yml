@@ -1,0 +1,50 @@
+name: Publish to PyPI
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Verify tag, release notes and ancestry
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          python -I - <<'PY'
+          import os, pathlib, tomllib
+          with open("pyproject.toml", "rb") as f:
+              version = tomllib.load(f)["project"]["version"]
+          if os.environ["GITHUB_REF"] != "refs/tags/v" + version:
+              raise SystemExit("Select the release tag matching project.version")
+          if "## " + version not in pathlib.Path("CHANGELOG.md").read_text().splitlines():
+              raise SystemExit("Missing changelog entry")
+          PY
+          python -m pip install --dry-run --ignore-installed .
+  verify:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+  security:
+    needs: version
+    uses: ./.github/workflows/security.yml
+  publish:
+    needs: [verify, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

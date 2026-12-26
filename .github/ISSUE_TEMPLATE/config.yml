@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/dzerik/salute-mapper/security/advisories/new
+    about: Send a private report to the maintainers.
+  - name: Installation and usage help
+    url: https://github.com/dzerik/salute-mapper/blob/main/SUPPORT.md
+    about: Check your environment and find the right support channel.

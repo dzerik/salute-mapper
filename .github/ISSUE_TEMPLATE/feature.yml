@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a feature or a new use case
+title: "[feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Report security issues privately](https://github.com/dzerik/salute-mapper/security/advisories/new).
+        Remove tokens, PINs, QR codes, cookies, device addresses and signed URLs.
+  - type: textarea
+    id: details-0
+    attributes:
+      label: Use case
+      description: "What are you trying to do? Include an example using synthetic data."
+    validations:
+      required: true
+  - type: textarea
+    id: details-1
+    attributes:
+      label: Proposed behavior
+      description: "Describe the desired result and any impact on existing code."
+    validations:
+      required: true

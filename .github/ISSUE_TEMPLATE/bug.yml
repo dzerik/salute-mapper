@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a reproducible problem
+title: "[bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Report security issues privately](https://github.com/dzerik/salute-mapper/security/advisories/new).
+        Remove tokens, PINs, QR codes, cookies, device addresses and signed URLs.
+  - type: textarea
+    id: details-0
+    attributes:
+      label: Environment
+      description: "List your OS, Python version, package version and installed extras."
+    validations:
+      required: true
+  - type: textarea
+    id: details-1
+    attributes:
+      label: Steps to reproduce
+      description: "Include a minimal example with synthetic data. Include the category and feature key."
+    validations:
+      required: true
+  - type: textarea
+    id: details-2
+    attributes:
+      label: Expected and actual behavior
+      description: "Describe what happened and include a sanitized error message."
+    validations:
+      required: true

@@ -1,0 +1,142 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r .github/requirements.txt
+      - name: Install locked development dependencies and extras
+        run: uv sync --locked --all-extras --python "${{ matrix.python }}"
+      - name: Check formatting, lint and types
+        run: |
+          uv run --locked --all-extras ruff check .
+          uv run --locked --all-extras ruff format --check .
+          uv run --locked --all-extras mypy
+      - name: Test with branch coverage
+        run: |
+          uv run --locked --all-extras coverage run -m pytest -q
+          uv run --locked --all-extras coverage report
+      - name: Build sdist and wheel, check PyPI metadata
+        run: |
+          package="$RUNNER_TEMP/package"
+          mkdir -p "$package"
+          git archive HEAD src/salute_mapper pyproject.toml README.md LICENSE LICENSE.bridge LICENSE.sboom LEGAL.md | tar -x -C "$package"
+          uv build "$package" --out-dir "$PWD/dist"
+          python -m twine check --strict dist/*
+          python -I - <<'PY'
+          """Verify the public description and the contents of both distribution formats."""
+
+          import re
+          import tarfile
+          import tomllib
+          import zipfile
+          from email.parser import BytesParser
+          from pathlib import Path
+
+          root = Path.cwd()
+          dist = root / "dist"
+          project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+          stem = f"salute_mapper-{project['version']}"
+          readme = (root / "README.md").read_text().strip()
+          if re.search(r"[\u0400-\u04ff]", readme) or re.search(
+              r"(?i)(?:/tasks\.md|\.\./|/home/|/scripts/)", readme
+          ):
+              raise SystemExit("Use an English package description without internal project references.")
+
+          sources = {
+              file.relative_to(root / "src").as_posix()
+              for file in (root / "src" / "salute_mapper").rglob("*")
+              if file.is_file() and (file.suffix == ".py" or file.name == "py.typed")
+          }
+          notices = {"LICENSE", "LICENSE.bridge", "LICENSE.sboom", "LEGAL.md"}
+
+
+          def check(names: list[str], expected: set[str], metadata: bytes) -> None:
+              if set(names) != expected or len(names) != len(expected):
+                  raise SystemExit(f"Unexpected distribution contents: {set(names) ^ expected}")
+              message = BytesParser().parsebytes(metadata)
+              if message["Name"] != project["name"] or message["Version"] != project["version"]:
+                  raise SystemExit("Package metadata differs from pyproject.toml.")
+              if message.get_payload(decode=True).decode("utf-8").strip() != readme:
+                  raise SystemExit("Package description differs from README.md.")
+
+
+          with zipfile.ZipFile(dist / f"{stem}-py3-none-any.whl") as wheel:
+              info = f"{stem}.dist-info/"
+              expected = sources | {info + name for name in ("METADATA", "WHEEL", "RECORD")}
+              expected |= {info + "licenses/" + name for name in notices}
+              check(wheel.namelist(), expected, wheel.read(info + "METADATA"))
+
+          with tarfile.open(dist / f"{stem}.tar.gz") as archive:
+              wanted = {"src/" + name for name in sources} | notices
+              wanted |= {"README.md", "pyproject.toml", "PKG-INFO"}
+              names = [entry.name for entry in archive if not entry.isdir()]
+              metadata = archive.extractfile(f"{stem}/PKG-INFO")
+              if metadata is None:
+                  raise SystemExit("Missing PKG-INFO.")
+              check(names, {f"{stem}/{name}" for name in wanted}, metadata.read())
+          PY
+          (cd dist && sha256sum ./*) >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify clean installation of each archive
+        run: |
+          for artifact in dist/*.whl dist/*.tar.gz; do
+            python -m venv --clear "$RUNNER_TEMP/smoke"
+            python_bin="$RUNNER_TEMP/smoke/bin/python"
+            "$python_bin" -m pip install "$artifact"
+            "$python_bin" -m pip check
+            "$python_bin" -I - <<'PY'
+          import importlib.metadata as md
+          import importlib.resources as resources
+          import sys, tomllib
+          with open("pyproject.toml", "rb") as f:
+              project = tomllib.load(f)["project"]
+          dist = md.distribution(project["name"])
+          assert dist.version == project["version"]
+          assert dist.metadata["License-Expression"] == "MIT"
+          assert {"LICENSE", "LEGAL.md"} <= set(dist.metadata.get_all("License-File"))
+          assert resources.files("salute_mapper").joinpath("py.typed").is_file()
+          assert "homeassistant" not in sys.modules
+          PY
+          done
+      - name: Keep the verified release candidate
+        if: matrix.python == '3.13'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distributions
+          path: project/dist/*
+          if-no-files-found: error
+          retention-days: 7
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low
+          comment-summary-in-pr: never
