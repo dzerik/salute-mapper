@@ -55,7 +55,9 @@ assert report.features[0].value == 1.25
 print(report.skipped)
 ```
 
-The current is expressed in amperes. Check skipped attributes before
+Current is expressed in amperes. Gateway reports can contain fractional
+volts and watts. The C2C encoder rounds them to whole volts and watts.
+Check skipped attributes before
 forwarding a partial report. Gateway and C2C use different units and value
 formats. Decode the source before encoding for the target.
 

@@ -10,7 +10,7 @@ def test_registry_covers_both_legacy_and_gateway_only_keys():
     assert len(registry.FEATURES) == 105
     assert len(registry.ATTRIBUTES) == 87
     assert registry.ATTRIBUTES["cur_voltage"].codec.to_ha("231.5") == 231.5
-    assert registry.FEATURES["cur_voltage"].attribute.codec.to_ha(231.5) == 231
+    assert registry.FEATURES["cur_voltage"].attribute.codec.to_ha(231.5) == 231.5
     assert registry.ATTRIBUTES["cur_current"].codec.to_ha(1250) == 1.25
     assert "direction" in registry.ATTRIBUTES and "direction" not in registry.FEATURES
     for name, spec in registry.FEATURES.items():

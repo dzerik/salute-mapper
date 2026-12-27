@@ -74,6 +74,7 @@ class JsonReading:
     float_value: float | None
     integer_value: int | None
     value: Any
+    type: str | None = None
 
     @classmethod
     def from_mapping(cls, row: Mapping[str, Any]) -> JsonReading:
@@ -93,7 +94,9 @@ class JsonReading:
             value = values[kind] if f"{kind}_value" in row else row.get("value")
         else:
             value = next((v for v in values.values() if v is not None), row.get("value"))
-        return cls(row.get("key"), row.get("last_sync"), decimal, integer, value)
+        return cls(
+            row.get("key"), row.get("last_sync"), decimal, integer, value, kind.upper() or None
+        )
 
 
 def integer_value(raw: object) -> int | None:

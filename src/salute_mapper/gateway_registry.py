@@ -1,8 +1,4 @@
-"""Gateway attribute and entity definitions, including StarOS and legacy aliases.
-
-The API codec can differ from an entity's display codec. Keep those differences
-explicit (e.g. cur_power and cur_voltage) to preserve existing installations.
-"""
+"""Gateway attribute and entity definitions, including StarOS and legacy aliases."""
 
 from __future__ import annotations
 
@@ -506,24 +502,10 @@ FEATURES: dict[str, FeatureRule] = {
         categories=frozenset({"intercom"}),
     ),
     "cur_voltage": FeatureRule(
-        "sensor",
-        AttributeRule(
-            IntegerCodec(),
-            unit_of_measurement="V",
-            device_class="voltage",
-            state_class="measurement",
-        ),
-        categories=frozenset({"relay", "socket"}),
+        "sensor", ATTRIBUTES["cur_voltage"], categories=frozenset({"relay", "socket"})
     ),
     "voltage": FeatureRule(
-        "sensor",
-        AttributeRule(
-            IntegerCodec(),
-            unit_of_measurement="V",
-            device_class="voltage",
-            state_class="measurement",
-        ),
-        categories=frozenset({"relay", "socket"}),
+        "sensor", ATTRIBUTES["cur_voltage"], categories=frozenset({"relay", "socket"})
     ),
     "cur_current": FeatureRule(
         "sensor", ATTRIBUTES["cur_current"], categories=frozenset({"relay", "socket"})
@@ -534,18 +516,10 @@ FEATURES: dict[str, FeatureRule] = {
         categories=frozenset({"relay", "socket"}),
     ),
     "cur_power": FeatureRule(
-        "sensor",
-        AttributeRule(
-            IntegerCodec(), unit_of_measurement="W", device_class="power", state_class="measurement"
-        ),
-        categories=frozenset({"relay", "socket"}),
+        "sensor", ATTRIBUTES["cur_power"], categories=frozenset({"relay", "socket"})
     ),
     "power": FeatureRule(
-        "sensor",
-        AttributeRule(
-            IntegerCodec(), unit_of_measurement="W", device_class="power", state_class="measurement"
-        ),
-        categories=frozenset({"relay", "socket"}),
+        "sensor", ATTRIBUTES["cur_power"], categories=frozenset({"relay", "socket"})
     ),
     "child_lock": FeatureRule(
         "switch",

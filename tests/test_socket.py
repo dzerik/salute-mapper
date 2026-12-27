@@ -4,6 +4,28 @@ from salute_mapper import Device, Feature, MappingError
 from salute_mapper.codecs import C2CCodec, GatewayCodec
 
 
+def test_gateway_meter_preserves_fractions_until_c2c_encoding():
+    device = Device.socket()
+    gateway, mqtt = GatewayCodec(device), C2CCodec(device)
+    packet = [
+        {"key": "cur_voltage", "type": "FLOAT", "integer_value": 0, "float_value": 234.51},
+        {"key": "cur_power", "type": "FLOAT", "integer_value": 0, "float_value": 0.38},
+        {"key": "cur_current", "type": "INTEGER", "integer_value": 100, "float_value": 0},
+    ]
+    report = gateway.read_reported(packet)
+    assert report.skipped == ()
+    assert report.features == (
+        Feature("voltage", 234.51),
+        Feature("power", 0.38),
+        Feature("current", 0.1),
+    )
+    assert [mqtt.encode(f)["value"] for f in report.features] == [
+        {"type": "INTEGER", "integer_value": "235"},
+        {"type": "INTEGER", "integer_value": "0"},
+        {"type": "INTEGER", "integer_value": "100"},
+    ]
+
+
 def test_socket_reading_preserves_units_and_restricts_commands():
     device = Device.socket()
     gw, mqtt = GatewayCodec(device), C2CCodec(device)

@@ -418,7 +418,7 @@ wheels = [
 
 [[package]]
 name = "salute-mapper"
-version = "1.4.2"
+version = "1.4.3"
 source = { editable = "." }
 dependencies = [
     { name = "salute-c2c-spec" },
