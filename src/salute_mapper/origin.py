@@ -1,6 +1,7 @@
 """Evidence for a Gateway device returning to the HA installation that exported it."""
 
 import re
+from base64 import urlsafe_b64encode
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -62,6 +63,11 @@ def _match_inventory(
     return found if anchor else {}
 
 
+def _mqtt_suffix(value: str) -> str:
+    """Build the exact unpadded Gateway suffix without parsing untrusted identifiers."""
+    return urlsafe_b64encode(value.encode()).decode("ascii").rstrip("=")
+
+
 @dataclass(slots=True)
 class ExportIndex:
     """One read-only snapshot per request. Never retain device metadata between scans."""
@@ -74,6 +80,9 @@ class ExportIndex:
     _prefixes: set[str] = field(default_factory=set, repr=False)
     _hardware: dict[str, set[str]] = field(default_factory=dict, repr=False)
     _products: dict[tuple[str, str, str], set[str]] = field(default_factory=dict)
+    _mqtt: dict[str, dict[str, dict[str, str]]] = field(
+        default_factory=dict, init=False, repr=False
+    )
 
     def add(
         self,
@@ -87,10 +96,16 @@ class ExportIndex:
         hardware_serial: str | None = None,
         manufacturer: str = "",
         bridge_id: str = "",
+        mqtt_login: str | None = None,
     ) -> None:
+        """Register an export. An optional controller login enables exact MQTT matching."""
         self._active.add(entity_id)
         if known:
             self._known.add(entity_id)
+            if mqtt_login:
+                controllers = self._mqtt.setdefault(_mqtt_suffix(mqtt_login), {})
+                exports = controllers.setdefault(bridge_id, {})
+                exports[_mqtt_suffix(f"{mqtt_login}-{entity_id}")] = entity_id
             self._inventories.setdefault(bridge_id, {})[entity_id] = HubDevice(
                 entity_id, category, manufacturer, model, name
             )
@@ -102,6 +117,32 @@ class ExportIndex:
                 self._hardware.setdefault(hardware_serial, set()).add(entity_id)
         if name and category and model and model != "Unknown":
             self._products.setdefault((name, category, model), set()).add(entity_id)
+
+    def _index_mqtt(self, rows: list[HubDevice], children: Mapping[str, list[HubDevice]]) -> None:
+        """Require one controller, one root and an exact child ID in the same namespace."""
+        roots = defaultdict(list)
+        identifiers = Counter(row.external_id for row in rows)
+        for root in rows:
+            if (
+                not root.parent_id
+                and root.scope
+                and (root.category == "hub" or root.model == "hub")
+            ):
+                suffix = (root.external_id or "").partition("::")[2]
+                roots[suffix].append(root)
+        for suffix, controllers in self._mqtt.items():
+            matches = roots[suffix]
+            if len(controllers) != 1 or len(matches) != 1:
+                continue
+            root = matches[0]
+            exports = next(iter(controllers.values()))
+            for child in children.get(root.key, ()):
+                if child.scope != root.scope or identifiers[child.external_id] != 1:
+                    continue
+                source = exports.get((child.external_id or "").partition("::")[2])
+                if source:
+                    self._members[child.key] = Origin("confirmed", "mqtt_external_id", source)
+                    self._members[root.key] = Origin("confirmed", "mqtt_hub")
 
     def index_hubs(self, gateway: Iterable[HubDevice]) -> None:
         """Match complete snapshots only, keeping each local bridge and VHub separate."""
@@ -144,6 +185,8 @@ class ExportIndex:
                     )
                 continue
             self._members.update(_match_inventory(local[0], groups[0]))
+        if self._mqtt:
+            self._index_mqtt(rows, children)
 
     def resolve(
         self,
@@ -170,12 +213,14 @@ class ExportIndex:
         hardware = self._hardware.get(marker or "", set())
         if hardware and ids and hardware.isdisjoint(ids):
             return Origin("conflict", "different_ids")
+        member = self._members.get(identifiers.get("id") or "")
+        if member and member.reason == "mqtt_external_id" and ids and member.source not in ids:
+            return Origin("conflict", "different_ids")
         if local:
             source = next(iter(local))
             return Origin("confirmed" if source in self._known else "possible", ids[source], source)
         if legacy and ids:
             return Origin("legacy", "legacy_registry", next(iter(ids)))
-        member = self._members.get(identifiers.get("id") or "")
         if member:
             if hardware and member.source and member.source not in hardware:
                 return Origin("conflict", "different_ids")
