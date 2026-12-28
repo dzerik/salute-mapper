@@ -7,6 +7,27 @@ from salute_mapper.staros import (
 )
 
 
+def test_starcast_volume_requires_a_reported_value():
+    slider = SimpleNamespace(
+        id="starcastVolume",
+        type="STARCAST_VOLUME",
+        disabled=False,
+        title=None,
+        children=[],
+        current_value=None,
+        minimum=0,
+        maximum=100,
+        step=1,
+        min_max_step=(),
+        unit="%",
+    )
+    screen = SimpleNamespace(settings=[slider])
+    assert map_settings_screen_to_entities(screen, "aura", "demo") == []
+    slider.current_value = 0
+    (entity,) = map_settings_screen_to_entities(screen, "aura", "demo")
+    assert entity.state == 0
+
+
 def test_staros_card_inherits_title_and_preserves_wire_identifier():
     switch = SimpleNamespace(
         id="night", type="TOGGLE", title=None, disabled=False, current_value=True, children=[]

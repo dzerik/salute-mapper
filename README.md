@@ -55,9 +55,20 @@ assert report.features[0].value == 1.25
 print(report.skipped)
 ```
 
-The current is expressed in amperes. Check skipped attributes before
+Current is expressed in amperes. Gateway reports can contain fractional
+volts and watts. The C2C encoder rounds them to whole volts and watts.
+Check skipped attributes before
 forwarding a partial report. Gateway and C2C use different units and value
 formats. Decode the source before encoding for the target.
+
+## Match MQTT exports
+
+Call `ExportIndex.add` from `salute_mapper.origin` for each local entity with
+its `known` flag, a distinct `bridge_id` per controller and an optional
+`mqtt_login`. Call `index_hubs` with the Gateway snapshot before resolving
+records by ID. A confirmed MQTT match requires a known export, a unique
+controller and a child of its hub in the same namespace. Keep the index in
+memory only. Encoded external IDs contain the controller login.
 
 ## Choose a profile
 

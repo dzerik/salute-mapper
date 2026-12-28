@@ -62,7 +62,13 @@ def test_mismatched_numeric_features_are_ignored(codec, invalid):
     assert codec.to_sber(invalid) is None
 
 
-@pytest.mark.parametrize("codec", [IntegerScaleCodec(CURRENT_SCALE), TemperatureCodec()])
+def test_invalid_float_reading_does_not_break_other_entities():
+    assert FloatCodec().to_ha("unavailable") is None
+
+
+@pytest.mark.parametrize(
+    "codec", [FloatCodec(), IntegerScaleCodec(CURRENT_SCALE), TemperatureCodec()]
+)
 def test_boolean_is_not_a_measurement(codec):
     assert codec.to_ha(False) is None
 

@@ -13,6 +13,8 @@ from .gateway_openings import gateway_opening_profile
 from .gateway_profiles import primary_profile
 from .gateway_registry import ATTRIBUTES, CATEGORIES, FEATURES, applies
 
+_METER_KEYS = frozenset({"cur_voltage", "voltage", "cur_power", "power", "cur_current", "current"})
+
 
 class Reading(Protocol):
     """Read-only portion of a Gateway value used to merge device state."""
@@ -30,7 +32,14 @@ class Reading(Protocol):
 
 
 def normalize_value(reading: Reading, declared: str | None) -> Any:
-    """Prefer the declared numeric field when a websocket update has a conflicting type."""
+    """Use the report's numeric field for meters and the device schema for other updates."""
+    # Gateway can declare FLOAT but report INTEGER alongside a default float_value of zero.
+    if (
+        reading.key in _METER_KEYS
+        and getattr(reading, "type", None) in ("INTEGER", "FLOAT")
+        and reading.value is not None
+    ):
+        return reading.value
     if declared == "FLOAT":
         if reading.float_value is not None:
             return reading.float_value
@@ -73,7 +82,7 @@ def merge_readings(
     assumed = False
     for item in desired:
         key = item.key
-        if not key or (category == "sber_speaker" and key == "position"):
+        if not key or key in _METER_KEYS or (category == "sber_speaker" and key == "position"):
             continue
         if key == FLOAT_SETPOINT and values.get(key) is not None:
             continue

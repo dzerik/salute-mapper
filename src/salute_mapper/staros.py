@@ -330,6 +330,9 @@ def _node_to_entity(
         )
     if node_type in _SELECT_TYPES:
         return _make_select(node, common)
+    # Some screens advertise a local-only volume slider with no cloud reading.
+    if node_type == "STARCAST_VOLUME" and node.current_value is None:
+        return None
     if node_type in _SLIDER_TYPES:
         return _make_number(node, common)
     if node_type in _DECOR_TYPES:

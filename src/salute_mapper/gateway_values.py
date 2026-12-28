@@ -38,9 +38,12 @@ class FloatCodec:
     """Read and write floating point values."""
 
     def to_ha(self, sber_value: Any) -> float | None:
-        if sber_value is None:
+        if sber_value is None or isinstance(sber_value, bool):
             return None
-        return float(sber_value)
+        try:
+            return float(sber_value)
+        except (ValueError, TypeError, OverflowError):
+            return None
 
     def to_sber(self, ha_value: Any) -> float | None:
         if ha_value is None:

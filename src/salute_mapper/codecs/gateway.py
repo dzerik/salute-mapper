@@ -105,6 +105,8 @@ class GatewayCodec(Codec):
             return Feature(key, round(number(raw, key) * 0.75006168))
         if key == "humidity" and kind == "FLOAT":
             return Feature(key, round(number(raw, key)))
+        if key in ("voltage", "power") and kind == "FLOAT":
+            return Feature(key, number(raw, key))
         if key == "temperature" and kind in ("INTEGER", "FLOAT"):
             return Feature(key, number(raw, key))
         if key == "light_colour" and kind == "COLOR":

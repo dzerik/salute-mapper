@@ -125,6 +125,68 @@ def test_motion_state_prefers_a_real_pir_reading(values, expected):
     assert (entity.state_attribute_key, entity.state) == expected
 
 
+@pytest.mark.parametrize(("category", "prefix"), [("socket", "cur_"), ("relay", "")])
+@pytest.mark.parametrize(
+    ("declared", "reported", "integer", "decimal", "expected"),
+    [
+        ("FLOAT", "INTEGER", "233", 0, 233),
+        ("INTEGER", "FLOAT", 0, 234.51, 234.51),
+        ("FLOAT", "FLOAT", 0, 0.38, 0.38),
+        ("FLOAT", "INTEGER", 0, 230.5, 0),
+        ("INTEGER", "FLOAT", 2, 0.0, 0),
+        ("FLOAT", None, 0, 232.75, 232.75),
+        ("FLOAT", "INTEGER", None, 232.75, 232.75),
+    ],
+)
+def test_meter_uses_reported_field(
+    category, prefix, declared, reported, integer, decimal, expected
+):
+    key = prefix + "voltage"
+    record = {
+        "id": "plug",
+        "full_categories": [{"slug": category}],
+        "attributes": [{"key": key, "type": declared}],
+        "reported_state": [
+            {"key": key, "type": reported, "integer_value": integer, "float_value": decimal}
+        ],
+    }
+    sensor = next(e for e in map_device_to_entities(record) if e.unique_id == f"plug_{key}")
+    assert sensor.state == expected
+    assert sensor.unit_of_measurement == "V"
+
+
+def test_meter_ignores_desired_placeholders_without_affecting_switch_commands():
+    record = {
+        "id": "plug",
+        "image_set_type": "cat_socket_m",
+        "reported_state": [
+            {"key": "on_off", "type": "BOOL", "bool_value": False},
+            {"key": "cur_voltage", "type": "INTEGER", "integer_value": 233, "float_value": 0},
+            {"key": "cur_power", "type": "FLOAT", "float_value": 0.38, "integer_value": 0},
+            {"key": "cur_current", "type": "INTEGER", "integer_value": 100},
+        ],
+        "desired_state": [
+            {"key": "on_off", "type": "BOOL", "bool_value": True, "last_sync": "2026-01-02"},
+            {"key": "cur_voltage", "type": "FLOAT", "float_value": 0, "last_sync": "2026-01-02"},
+            {"key": "cur_power", "type": "FLOAT", "float_value": 0, "last_sync": "2026-01-02"},
+            {
+                "key": "cur_current",
+                "type": "INTEGER",
+                "integer_value": 0,
+                "last_sync": "2026-01-02",
+            },
+            {"key": "power", "type": "INTEGER", "integer_value": 0, "last_sync": "2026-01-02"},
+        ],
+    }
+    states = {e.unique_id: e.state for e in map_device_to_entities(record)}
+    assert states == {
+        "plug": "on",
+        "plug_cur_voltage": 233,
+        "plug_cur_power": 0.38,
+        "plug_cur_current": 0.1,
+    }
+
+
 def test_tv_typed_numbers_without_losing_valid_sibling_field():
     tv = {
         "id": "t",
